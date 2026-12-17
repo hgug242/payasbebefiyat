@@ -63,6 +63,13 @@ function turler(ad) {
   return new Set(Object.keys(TURLER).filter((k) => TURLER[k].test(s)));
 }
 
+// Kız / erkek (unisex ikisiyle de uyumlu sayılır)
+function cinsiyet(ad) {
+  const s = normal(ad);
+  const k = /\bkiz\b/.test(s), e = /\berkek\b/.test(s);
+  return k && !e ? 'kiz' : e && !k ? 'erkek' : null;
+}
+
 // İki ürünün kesin farklı olduğunu gösteren bilgi: yaş aralığı, adet, ölçü ya da ürün türü farklı
 function catisma(a, b) {
   const ya = yasAraligi(a), yb = yasAraligi(b);
@@ -71,6 +78,8 @@ function catisma(a, b) {
   if (aa && ab && aa !== ab) return 'adet';
   const oa = olcu(a), ob = olcu(b);
   if (oa && ob && oa !== ob) return 'olcu';
+  const ca = cinsiyet(a), cb = cinsiyet(b);
+  if (ca && cb && ca !== cb) return 'cinsiyet';
   const ta = turler(a), tb = turler(b);
   if (ta.size && tb.size && ![...ta].some((t) => tb.has(t))) return 'tur';
   return null;

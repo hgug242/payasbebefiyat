@@ -4,7 +4,7 @@ const isim = require('./eslestir');
 const gorsel = require('./gorsel');
 
 // Eşleştirme kuralları değişince sürüm artar; robot eski otomatik eşleşmeleri silip yeniden kurar
-const SURUM = 4;
+const SURUM = 5;
 
 // Önce FOTOĞRAF, sonra isim/yaş/tür kontrolü (500 üründe en fazla 2-3 hata hedefi; emin değilse eşleştirmez).
 //  1) Bizim her ürünün fotoğrafı, rakibin TÜM ürün fotoğraflarıyla karşılaştırılır (DINOv2).
@@ -17,6 +17,8 @@ const ESIK = { ayniFoto: 0.92, benzerFoto: 0.84, fark: 0.025 };
 function puanla(b, r, foto) {
   if (foto == null) return null;
   if (isim.catisma(b.ad, r.ad)) return null;
+  // Toptancılar arasında aynı ürünün fiyatı en fazla ~%40 oynar; çok farklıysa fotoğraf birebir aynı olmalı
+  if (b.fiyat && r.fiyat && Math.max(b.fiyat, r.fiyat) / Math.min(b.fiyat, r.fiyat) > 1.4 && foto < 0.95) return null;
   const ad = isim.benzerlik(b.ad, r.ad);
   const ayirt = isim.ayirtBenzerlik(b.ad, r.ad);
   let kabul = false;
