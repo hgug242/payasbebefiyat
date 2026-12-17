@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "payasbebefiyat bağlayıcı",
-  "version": "1.2.0",
-  "description": "Rakip firma sitesine kendiniz girdikten sonra açık oturumu payasbebefiyat paneline bağlar.",
+  "name": "payasbebefiyat",
+  "version": "2.0.0",
+  "description": "Rakip siteleri sizin Chrome'unuzda gezip fiyatları payasbebefiyat paneline gönderir; açık oturumu panele bağlar.",
   "action": {
     "default_popup": "popup.html",
-    "default_title": "payasbebefiyat: bu siteyi bağla",
+    "default_title": "payasbebefiyat",
     "default_icon": {
       "16": "ikonlar/ikon-16.png",
       "32": "ikonlar/ikon-32.png",
@@ -23,7 +23,8 @@
     "cookies",
     "tabs",
     "scripting",
-    "storage"
+    "storage",
+    "alarms"
   ],
   "host_permissions": [
     "<all_urls>"

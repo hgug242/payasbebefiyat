@@ -640,6 +640,13 @@
     }, 15000);
   }
   async function taramaBaslat(firma) {
+    // Chrome eklentisi kuruluysa rakipleri o tarar (sizin tarayıcınızda, sizin oturumunuzla)
+    const bizimAd = (durum.firmalar || []).find((x) => x.bizim)?.ad || 'Payas Bebe';
+    if (document.documentElement.dataset.pbfEklenti === '2' && firma !== bizimAd) {
+      window.postMessage({ tip: 'pbf-tara', firma: firma || '' }, location.origin);
+      setTimeout(taramayiIzle, 3000);
+      return;
+    }
     try {
       const r = await api('/tara', { method: 'POST', body: { firma: firma || '' } });
       if (r.ok) taramayiIzle();

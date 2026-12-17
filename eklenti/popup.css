@@ -20,3 +20,5 @@ button:disabled{opacity:.6;cursor:default}
 .kotu{background:#FDECEA;color:#8A1A12}
 .bilgi{background:#F2EFEE;color:#4A4543}
 a{color:#BD1840}
+.tarama { padding: 12px 14px 4px; border-bottom: 1px solid #eee; }
+.tarama .ana { width: 100%; }

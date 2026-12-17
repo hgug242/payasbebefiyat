@@ -48,7 +48,25 @@ async function oturumuTopla(tab) {
   return { cookies, origins: localStorageListesi.length ? [{ origin: url.origin, localStorage: localStorageListesi }] : [] };
 }
 
+// Üstte: tarama durumu ve "Şimdi tara" düğmesi (her sayfada görünür)
+async function taramaKutusu() {
+  const kutu = document.createElement('div');
+  kutu.className = 'tarama';
+  document.querySelector('main').before(kutu);
+  async function ciz() {
+    const { tarama, kilit } = await chrome.storage.local.get(['tarama', 'kilit']);
+    const calisiyor = !!kilit;
+    kutu.innerHTML = `<button class="ana" id="hepsini-tara" ${calisiyor ? 'disabled' : ''}>${calisiyor ? 'Taranıyor…' : 'Tüm rakipleri şimdi tara'}</button>
+      <p class="soluk" style="margin:6px 0 0">${esc(tarama ? tarama.metin : 'Eklenti her gün 09:00, 13:00 ve 17:00\'de (Chrome açıksa) rakipleri kendisi tarar.')}</p>`;
+    const b = document.getElementById('hepsini-tara');
+    b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Başlatıldı…'; await chrome.runtime.sendMessage({ tip: 'tara' }); setTimeout(ciz, 800); });
+  }
+  await ciz();
+  chrome.storage.onChanged.addListener(ciz);
+}
+
 async function basla() {
+  taramaKutusu();
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || !/^https?:/.test(tab.url || '')) {
     icerik.innerHTML = '<p class="soluk">Önce rakip firmanın sitesini açıp kendiniz giriş yapın, sonra bu düğmeye basın.</p>';
@@ -88,13 +106,9 @@ async function basla() {
       const oturum = await oturumuTopla(tab);
       if (!oturum.cookies.length) throw new Error('Bu sitede açık oturum bulunamadı. Önce siteye giriş yapın.');
       const firmaId = document.getElementById('firma').value;
-      const cevap = await api(`/firmalar/${firmaId}/oturum`, { oturum, sayfa: tab.url, listeyeEkle: document.getElementById('liste').checked });
-      const t = cevap.tarama;
-      const metin = t && t.ok
-        ? (t.sirada ? 'Bağlandı. Robot şu an başka bir taramada; o bitince bu firmanın fiyatlarını çekecek.' : 'Bağlandı. Robot şimdi fiyatları çekiyor (birkaç dakika). Panelde bildirim olarak görünecek.')
-        : t && t.anahtarYok ? 'Bağlandı. Hemen taraması için panelde Ayarlar > GitHub anahtarı girilmeli; şimdilik sıradaki taramada çekilecek.'
-        : 'Bağlandı, ama robot başlatılamadı. Panelde firmanın kartından "Tara" diyebilirsiniz.';
-      sonuc.innerHTML = `<div class="mesaj ${t && t.ok ? 'iyi' : 'kotu'}">${esc(metin)}</div>`;
+      await api(`/firmalar/${firmaId}/oturum`, { oturum, sayfa: tab.url, listeyeEkle: document.getElementById('liste').checked });
+      sonuc.innerHTML = `<div class="mesaj iyi">Bağlandı. Eklenti bu firmanın bütün sitesini şimdi tarıyor; fiyatlar birkaç dakika içinde panelde.</div>`;
+      chrome.runtime.sendMessage({ tip: 'tara', firma: firmaId });
       b.textContent = 'Tekrar bağla';
     } catch (er) {
       sonuc.innerHTML = `<div class="mesaj kotu">${esc(er.message)}</div>`;

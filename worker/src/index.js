@@ -417,6 +417,7 @@ async function panelApi(req, env, yol, yontem, govde, url) {
     f.girisGerekli = true;
     f.durum = 'bagli';
     f.mesaj = 'Tarayıcıdan elle giriş yapıldı.';
+    f.tarayan = 'eklenti';
     f.sonGiris = simdi();
     try {
       const u = new URL(b.sayfa);
@@ -424,8 +425,17 @@ async function panelApi(req, env, yol, yontem, govde, url) {
       if (b.listeyeEkle && !f.listeAdresleri.includes(u.href)) f.listeAdresleri = [...f.listeAdresleri.filter((x) => x !== f.siteAdresi || f.listeAdresleri.length > 1), u.href];
     } catch {}
     await firmaKaydet(env, f);
-    const tarama = f.bizim ? null : await taramaTetikle(env, f.ad); // elle girişten hemen sonra fiyatlar çekilir
-    return json({ ok: true, firma: disari(f), tarama });
+    return json({ ok: true, firma: disari(f), eklentiTarar: true });
+  }
+  if ((m = yol.match(/^\/api\/firmalar\/(\w+)\/eklenti-tarama$/)) && yontem === 'POST') {
+    const b = await govde();
+    const f = await firmaAl(env, m[1]);
+    if (!f || f.bizim) return hata('Firma yok', 404);
+    if (!f.tarayan) { f.tarayan = 'eklenti'; await firmaKaydet(env, f); } // bundan sonra robot bu firmayı taramaz, eklenti tarar
+    const urunler = (Array.isArray(b.urunler) ? b.urunler : []).slice(0, 20000)
+      .filter((u) => u && typeof u.ad === 'string' && Number(u.fiyat) > 0)
+      .map((u) => ({ ad: u.ad.slice(0, 200), fiyat: Number(u.fiyat), eskiFiyat: Number(u.eskiFiyat) || null, link: String(u.link || '').slice(0, 500), resim: String(u.resim || '').slice(0, 500) }));
+    return taramaSonucuIsle(env, { firmaId: f.id, ok: !!b.ok && urunler.length > 0, oturumDustu: !!b.oturumDustu, mesaj: String(b.mesaj || '').slice(0, 300), urunler });
   }
   if ((m = yol.match(/^\/api\/firmalar\/(\w+)\/urunler$/))) {
     const q = '%' + (url.searchParams.get('q') || '') + '%';
@@ -518,7 +528,14 @@ async function panelApi(req, env, yol, yontem, govde, url) {
     if (!r.ok) return hata(r.mesaj);
     return json(r);
   }
+  if (yol === '/api/eklenti-durum' && yontem === 'POST') {
+    const b = await govde();
+    await ayarYaz(env, 'eklenti_durum', JSON.stringify({ calisiyor: !!b.calisiyor, metin: String(b.metin || '').slice(0, 300), zaman: simdi() }));
+    return json({ ok: true });
+  }
   if (yol === '/api/tara-durum') {
+    const ek = JSON.parse((await ayarAl(env, 'eklenti_durum')) || 'null');
+    if (ek && ek.calisiyor && Date.now() - Date.parse(ek.zaman) < 20 * 60e3) return json({ durum: 'in_progress', eklenti: true, metin: ek.metin });
     const anahtar = await coz(env, await ayarAl(env, 'github_anahtari'));
     if (!anahtar) return json({ durum: null });
     const d = await sonCalisma(env, anahtar);

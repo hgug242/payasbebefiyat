@@ -53,6 +53,8 @@ async function main() {
   const ozet = [];
   for (const f of sirali) {
     if (SADECE && f.ad !== SADECE && !f.bizim) continue;
+    if (SADECE === '__eslestir') continue; // eklenti taradı, robot yalnız eşleştirir
+    if (!f.bizim && f.tarayan === 'eklenti') continue; // bu firmayı Chrome eklentisi tarıyor
     if (!f.aktif || !(f.listeAdresleri || []).length) continue;
     // Bizim site yalnız bir kez (ilk taramada) ya da özellikle istenince ("Payas Bebe" kartından Tara) taranır
     if (f.bizim && f.sonTarama && SADECE !== f.ad) {
