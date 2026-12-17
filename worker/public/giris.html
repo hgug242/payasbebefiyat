@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BD1840">
+<title>payasbebefiyat · Giriş</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="/marka/favicon-32.png">
+<link rel="apple-touch-icon" href="/marka/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="payasbebefiyat">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+  body{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+  .giris{width:380px;max-width:100%;padding:32px 28px;display:flex;flex-direction:column;gap:18px;align-items:stretch}
+  .giris .ust-logo{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:6px}
+  .giris .ust-logo img{width:170px}
+</style>
+</head>
+<body>
+<form class="kart giris" id="form">
+  <div class="ust-logo">
+    <img src="/marka/logo.png" alt="Payas Bebe" onerror="this.outerHTML='&lt;span class=&quot;yazi-logo&quot; style=&quot;font-weight:800;font-size:30px;color:#BD1840&quot;&gt;PAYAS BEBE&lt;/span&gt;'">
+    <span class="cip" style="background:#BD1840;color:#fff;letter-spacing:.14em;font-weight:700">FİYAT TAKİP</span>
+  </div>
+  <p id="aciklama" style="margin:0;color:var(--orta);font-size:13px;line-height:1.5;text-align:center"></p>
+  <div class="alan"><label for="sifre" id="etiket">Panel şifresi</label><input id="sifre" type="password" autocomplete="current-password" required autofocus></div>
+  <div class="alan" id="tekrar-alan" hidden><label for="tekrar">Şifre tekrar</label><input id="tekrar" type="password" autocomplete="new-password"></div>
+  <button class="btn koyu" type="submit" id="buton">Giriş yap</button>
+  <div id="hata" class="r-kirmizi" style="font-size:13px;min-height:18px" role="alert"></div>
+</form>
+<script>
+  let kurulum = false;
+  fetch('/api/oturum').then((r) => r.json()).then((o) => {
+    if (o.girisli) return location.replace('/');
+    if (!o.kurulu) {
+      kurulum = true;
+      document.getElementById('aciklama').textContent = 'İlk kurulum: panel için bir şifre belirleyin. Bu şifreyle telefondan ve bilgisayardan giriş yapılacak.';
+      document.getElementById('etiket').textContent = 'Yeni panel şifresi';
+      document.getElementById('sifre').autocomplete = 'new-password';
+      document.getElementById('tekrar-alan').hidden = false;
+      document.getElementById('buton').textContent = 'Şifreyi belirle';
+    }
+  });
+  document.getElementById('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const sifre = document.getElementById('sifre').value;
+    const hata = document.getElementById('hata');
+    if (kurulum && sifre !== document.getElementById('tekrar').value) { hata.textContent = 'Şifreler aynı değil.'; return; }
+    const r = await fetch(kurulum ? '/api/sifre-belirle' : '/api/giris', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sifre }) });
+    const v = await r.json().catch(() => ({}));
+    if (r.ok) location.replace('/');
+    else hata.textContent = v.mesaj || 'Şifre yanlış, tekrar deneyin.';
+  });
+</script>
+</body>
+</html>

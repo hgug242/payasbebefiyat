@@ -1,0 +1,16 @@
+{
+  "name": "payasbebefiyat",
+  "short_name": "payasbebefiyat",
+  "description": "Payas Bebe rakip fiyat takip paneli",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F7F5F4",
+  "theme_color": "#BD1840",
+  "icons": [
+    { "src": "/marka/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/marka/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/marka/ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

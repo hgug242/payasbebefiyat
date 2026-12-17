@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BD1840">
+<title>payasbebefiyat</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="/marka/favicon-32.png">
+<!-- iPhone / iPad: Ana Ekrana Ekle -->
+<link rel="apple-touch-icon" href="/marka/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="payasbebefiyat">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="mobil-ust">
+  <span class="logo-yeri" style="display:flex;align-items:center;gap:8px"><img src="/marka/logo.png" alt="Payas Bebe" onerror="this.outerHTML='&lt;span class=&quot;yazi-logo&quot;&gt;PAYAS&lt;/span&gt;'"><span class="alt-ad">FİYAT</span></span>
+  <a class="zil" href="#/bildirimler" id="mobil-zil" aria-label="Bildirimler"></a>
+</header>
+<div class="uygulama">
+  <aside class="yan">
+    <div class="marka">
+      <img src="/marka/logo.png" alt="Payas Bebe" onerror="this.outerHTML='&lt;span class=&quot;yazi-logo&quot;&gt;PAYAS BEBE&lt;/span&gt;'">
+      <span class="alt-ad">FİYAT TAKİP</span>
+    </div>
+    <nav class="menu" aria-label="Ana menü" id="menu"></nav>
+    <div class="yan-alt">
+      <span id="son-tarama">Henüz tarama yok</span>
+      <span id="sonraki-tarama" style="font-weight:600;color:var(--orta)"></span>
+    </div>
+  </aside>
+  <main class="icerik" id="sayfa" tabindex="-1"></main>
+</div>
+<nav class="alt-menu" aria-label="Alt menü" id="alt-menu"></nav>
+<div id="pencere-yeri"></div>
+<script src="app.js"></script>
+</body>
+</html>

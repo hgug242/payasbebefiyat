@@ -1,0 +1,47 @@
+name: Fiyat robotu
+
+on:
+  schedule:
+    # Türkiye saatiyle 09:00, 13:00, 17:00 (GitHub saatleri UTC'dir)
+    - cron: '0 6,10,14 * * *'
+  workflow_dispatch:
+    inputs:
+      firma:
+        description: 'Yalnız bu firmayı tara (boş = hepsi)'
+        required: false
+
+permissions:
+  id-token: write   # panele kimlik göstermek için (şifre saklamadan)
+  contents: read
+
+concurrency:
+  group: robot
+  cancel-in-progress: false
+
+jobs:
+  tara:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: robot
+    env:
+      PANEL_ADRESI: PANEL_ADRESI_BURAYA
+      FIRMA: ${{ github.event.inputs.firma }}
+      TZ: Europe/Istanbul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: robot/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Önbellek (fotoğraf parmak izleri ve model)
+        uses: actions/cache@v4
+        with:
+          path: robot/.onbellek
+          key: robot-onbellek-${{ github.run_id }}
+          restore-keys: robot-onbellek-
+      - run: node calistir.js

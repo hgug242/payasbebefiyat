@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "payasbebefiyat",
+  "main": "src/index.js",
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/robot/*", "/marka/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "payasbebefiyat",
+      "database_id": "BURAYA_D1_KIMLIGI",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "ROBOT_DEPO": "hgug242/payasbebefiyat"
+  },
+  "observability": { "enabled": true }
+}

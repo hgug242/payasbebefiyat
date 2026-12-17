@@ -1,0 +1,10 @@
+{
+  "name": "payasbebefiyat-robot",
+  "private": true,
+  "type": "commonjs",
+  "scripts": { "start": "node calistir.js" },
+  "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
+    "playwright": "^1.66.0"
+  }
+}
