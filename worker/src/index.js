@@ -470,7 +470,36 @@ async function panelApi(req, env, yol, yontem, govde, url) {
   }
 
   // Ayarlar
-  if (yol === '/api/ayarlar' && yontem === 'GET') return json(await panelAyarlari(env));
+  if (yol === '/api/ayarlar' && yontem === 'GET') return json({ ...(await panelAyarlari(env)), githubAnahtari: !!(await ayarAl(env, 'github_anahtari')) });
+  if (yol === '/api/github-anahtari' && yontem === 'POST') {
+    const { anahtar } = await govde();
+    if (!anahtar) { await env.DB.prepare("DELETE FROM ayarlar WHERE anahtar = 'github_anahtari'").run(); return json({ ok: true }); }
+    // Anahtarı kaydetmeden önce dene
+    const r = await githubIstek(String(anahtar).trim(), env, '');
+    if (!r.ok) return hata('Anahtar çalışmadı: GitHub ' + r.status + '. Depo erişimi ve "Actions: Read and write" izni olduğundan emin olun.');
+    await ayarYaz(env, 'github_anahtari', await sifrele(env, String(anahtar).trim()));
+    return json({ ok: true });
+  }
+  if (yol === '/api/tara' && yontem === 'POST') {
+    const anahtar = await coz(env, await ayarAl(env, 'github_anahtari'));
+    if (!anahtar) return hata('Şimdi tara için Ayarlar ekranından GitHub anahtarı girilmeli.', 400, { anahtarYok: true });
+    const { firma } = await govde();
+    const durum = await sonCalisma(env, anahtar);
+    if (durum && durum.durum !== 'completed') return json({ ok: true, zatenCalisiyor: true, ...durum });
+    const r = await githubIstek(anahtar, env, '/actions/workflows/robot.yml/dispatches', { ref: 'main', inputs: { firma: firma || '' } });
+    if (!r.ok) return hata('Robot başlatılamadı: GitHub ' + r.status);
+    await ayarYaz(env, 'son_tetik', simdi());
+    return json({ ok: true });
+  }
+  if (yol === '/api/tara-durum') {
+    const anahtar = await coz(env, await ayarAl(env, 'github_anahtari'));
+    if (!anahtar) return json({ durum: null });
+    const d = await sonCalisma(env, anahtar);
+    const tetik = await ayarAl(env, 'son_tetik');
+    // Az önce başlatıldıysa GitHub listeye eklemeden önce de "sırada" göster
+    if (tetik && (!d || d.baslangic < tetik) && Date.now() - Date.parse(tetik) < 90e3) return json({ durum: 'queued' });
+    return json(d || { durum: null });
+  }
   if (yol === '/api/ayarlar' && yontem === 'PUT') {
     const b = await govde();
     const a = await ayarAl(env, 'panel', {});
@@ -494,6 +523,21 @@ async function panelApi(req, env, yol, yontem, govde, url) {
     return json({ ok: true });
   }
   return hata('Bulunamadı', 404);
+}
+
+// GitHub: robotu "Şimdi tara" ile çalıştırmak için
+async function githubIstek(anahtar, env, yol, govde) {
+  return fetch('https://api.github.com/repos/' + env.ROBOT_DEPO + yol, {
+    method: govde ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + anahtar, Accept: 'application/vnd.github+json', 'User-Agent': 'payasbebefiyat', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' },
+    body: govde ? JSON.stringify(govde) : undefined
+  });
+}
+async function sonCalisma(env, anahtar) {
+  const r = await githubIstek(anahtar, env, '/actions/workflows/robot.yml/runs?per_page=1');
+  if (!r.ok) return null;
+  const run = (await r.json()).workflow_runs?.[0];
+  return run ? { durum: run.status, sonuc: run.conclusion, baslangic: run.created_at, bitis: run.updated_at } : null;
 }
 
 function fiyatCoz(metin) {

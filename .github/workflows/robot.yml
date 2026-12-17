@@ -37,6 +37,11 @@ jobs:
           cache: npm
           cache-dependency-path: robot/package-lock.json
       - run: npm ci
+      - name: Tarayıcı önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('robot/package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - name: Önbellek (fotoğraf parmak izleri ve model)
         uses: actions/cache@v4

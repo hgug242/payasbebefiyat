@@ -85,6 +85,7 @@
     return `<div class="ust">
       <div><div class="etiket">${esc(etiket)}</div><h1>${esc(baslik)}</h1></div>
       <div class="ust-arac">
+        <button class="btn koyu tara-btn" type="button" data-tara-hepsi>${taramaDurum.calisiyor ? '<span class="yukleniyor"></span> Taranıyor…' : 'Şimdi tara'}</button>
         <a class="zil" href="#/bildirimler" aria-label="Bildirimler, ${durum.okunmamis} yeni">${IKON.zil}${durum.okunmamis ? `<span class="nokta">${durum.okunmamis > 99 ? '99+' : durum.okunmamis}</span>` : ''}</a>
       </div>
     </div>`;
@@ -351,13 +352,13 @@
     const bilgi = f.urunSayisi ? `${f.urunSayisi.toLocaleString('tr-TR')} ürün · ${zaman(f.sonTarama)}` : f.sonGiris ? 'Giriş: ' + zaman(f.sonGiris) : '';
     let butonlar;
     if (f.bizim) {
-      butonlar = `<button class="btn" type="button" data-giris="${f.id}">Ayarlar</button>`;
+      butonlar = `<button class="btn" type="button" data-giris="${f.id}">Ayarlar</button><button class="btn koyu" type="button" data-tara-firma="${esc(f.ad)}">Şimdi tara</button>`;
     } else if (f.durum === 'bekliyor') {
       butonlar = `<button class="btn koyu" type="button" data-giris="${f.id}">Üyelik girişi yap</button>`;
     } else if (f.durum === 'dustu' || f.durum === 'hata') {
       butonlar = `<button class="btn turuncu" type="button" data-giris="${f.id}">${f.durum === 'dustu' ? 'Tekrar giriş yap' : 'Ayarları düzelt'}</button>`;
     } else {
-      butonlar = `<button class="btn" type="button" data-giris="${f.id}">Ayarlar</button>`;
+      butonlar = `<button class="btn" type="button" data-giris="${f.id}">Ayarlar</button><button class="btn koyu" type="button" data-tara-firma="${esc(f.ad)}">Şimdi tara</button>`;
     }
     return `<div class="kart fkart ${f.durum === 'dustu' ? 'dustu' : ''}">
       <div class="bas"><div class="harf">${esc(f.ad.charAt(0))}</div><div style="min-width:0;flex:1"><b>${esc(f.ad)}</b><small>${esc(f.adres || f.siteAdresi || '')}</small></div></div>
@@ -490,6 +491,19 @@
         <div class="alan"><label for="a-csv">Fiyat listesi</label><textarea id="a-csv" style="min-height:140px" placeholder="Welsoft Bebek Battaniyesi 100x120;750"></textarea></div>
         <div><button class="btn koyu" type="button" id="a-yukle">Yükle</button> <span id="a-yukle-sonuc" style="margin-left:8px"></span></div>
       </section>
+      <section class="kart" id="a-gh" style="padding:22px;display:flex;flex-direction:column;gap:14px;max-width:720px">
+        <h2>“Şimdi tara” düğmesi ${a.githubAnahtari ? '<span class="cip yesil" style="margin-left:6px">Açık</span>' : '<span class="cip gri" style="margin-left:6px">Kapalı</span>'}</h2>
+        <p style="margin:0;color:var(--orta);line-height:1.55">Düğmeye basınca robot planlı saati beklemeden hemen çalışır. Bunun için robotun bulunduğu GitHub deposuna bir kerelik bir anahtar girilir.</p>
+        <ol style="margin:0;padding-left:20px;color:var(--orta);line-height:1.7;font-size:13px">
+          <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> adresini açın.</li>
+          <li>İsim: <b>payasbebefiyat</b>, süre: <b>No expiration</b> (ya da 1 yıl).</li>
+          <li>Repository access: <b>Only select repositories</b> → <b>payasbebefiyat</b>.</li>
+          <li>Permissions → Repository → <b>Actions: Read and write</b>.</li>
+          <li><b>Generate token</b> deyip çıkan anahtarı kopyalayın ve aşağıya yapıştırın.</li>
+        </ol>
+        <div class="alan"><label for="a-gh-anahtar">GitHub anahtarı</label><input id="a-gh-anahtar" type="password" autocomplete="off" placeholder="${a.githubAnahtari ? '•••••• (kayıtlı)' : 'github_pat_…'}"></div>
+        <div><button class="btn koyu" type="button" id="a-gh-kaydet">Kaydet</button> <span id="a-gh-sonuc" style="margin-left:8px"></span></div>
+      </section>
       <section class="kart" style="padding:22px;display:flex;flex-direction:column;gap:14px;max-width:720px">
         <h2>Uygulama olarak kur</h2>
         <p style="margin:0;color:var(--orta);line-height:1.55">payasbebefiyat bilgisayarda ve telefonda ayrı bir uygulama gibi açılır, ana ekranda Payas Bebe ikonuyla durur.</p>
@@ -509,6 +523,16 @@
         <div class="alan"><label for="a-logo">Logo resim adresi</label><input id="a-logo" type="url" value="${esc(a.logoAdresi || 'https://i.hizliresim.com/2r7kfdj.png')}"></div>
         <div><button class="btn" type="button" id="a-logo-yenile">Logoyu yenile</button> <span id="a-logo-sonuc" style="margin-left:8px"></span></div>
       </section>`;
+    $('#a-gh-kaydet').addEventListener('click', async (e) => {
+      const sonuc = $('#a-gh-sonuc');
+      e.target.disabled = true; sonuc.className = ''; sonuc.textContent = 'Deneniyor…';
+      try {
+        await api('/github-anahtari', { method: 'POST', body: { anahtar: $('#a-gh-anahtar').value } });
+        sonuc.className = 'r-yesil'; sonuc.textContent = 'Kaydedildi. “Şimdi tara” artık çalışıyor.';
+        $('#a-gh-anahtar').value = '';
+      } catch (er) { sonuc.className = 'r-kirmizi'; sonuc.textContent = er.message; }
+      e.target.disabled = false;
+    });
     const kurBtn = $('#a-kur');
     if (kurBtn) kurBtn.addEventListener('click', async () => { kurulumIstegi.prompt(); await kurulumIstegi.userChoice; kurulumIstegi = null; ayarlarSayfasi(); });
     $('#a-logo-yenile').addEventListener('click', async (e) => {
@@ -583,6 +607,48 @@
   }
   window.addEventListener('hashchange', () => { if (!/^#\/|^#$/.test(location.hash) && location.hash) return; yonlendir(); window.scrollTo(0, 0); });
 
+  // ---------- Şimdi tara: GitHub'daki robotu hemen çalıştırır ----------
+  const taramaDurum = { calisiyor: false, zamanlayici: null };
+  function taraButonlariniGuncelle() {
+    document.querySelectorAll('[data-tara-hepsi]').forEach((b) => {
+      b.disabled = taramaDurum.calisiyor;
+      b.innerHTML = taramaDurum.calisiyor ? '<span class="yukleniyor"></span> Taranıyor…' : 'Şimdi tara';
+    });
+    document.querySelectorAll('[data-tara-firma]').forEach((b) => { b.disabled = taramaDurum.calisiyor; });
+    const alt = $('#sonraki-tarama');
+    if (alt) alt.textContent = taramaDurum.calisiyor ? 'Robot şu an tarıyor (birkaç dakika sürer)' : 'Sonraki tarama: ' + sonrakiTarama();
+  }
+  function taramayiIzle() {
+    taramaDurum.calisiyor = true;
+    taraButonlariniGuncelle();
+    clearInterval(taramaDurum.zamanlayici);
+    taramaDurum.zamanlayici = setInterval(async () => {
+      const d = await api('/tara-durum').catch(() => null);
+      if (d && (d.durum === 'completed' || d.durum === null)) {
+        clearInterval(taramaDurum.zamanlayici);
+        taramaDurum.calisiyor = false;
+        taraButonlariniGuncelle();
+        await sayaciGuncelle();
+        yonlendir();
+      }
+    }, 15000);
+  }
+  async function taramaBaslat(firma) {
+    try {
+      const r = await api('/tara', { method: 'POST', body: { firma: firma || '' } });
+      if (r.ok) taramayiIzle();
+    } catch (e) {
+      if (/GitHub anahtarı/.test(e.message)) { location.hash = '#/ayarlar'; setTimeout(() => { const k = $('#a-gh'); if (k) k.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 400); }
+      else alert(e.message);
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const h = e.target.closest('[data-tara-hepsi]');
+    if (h) return taramaBaslat('');
+    const f = e.target.closest('[data-tara-firma]');
+    if (f) { f.innerHTML = '<span class="yukleniyor"></span> Başlatıldı'; return taramaBaslat(f.dataset.taraFirma); }
+  });
+
   // ---------- Uygulama olarak kurma (bilgisayar ve telefon) ----------
   let kurulumIstegi = null;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); kurulumIstegi = e; });
@@ -594,5 +660,7 @@
     await sayaciGuncelle();
     setInterval(sayaciGuncelle, 45000);
     $('#sonraki-tarama').textContent = 'Sonraki tarama: ' + sonrakiTarama();
+    const td = await api('/tara-durum').catch(() => null);
+    if (td && td.durum && td.durum !== 'completed') taramayiIzle();
   })();
 })();
