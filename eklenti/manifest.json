@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "payasbebefiyat bağlayıcı",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Rakip firma sitesine kendiniz girdikten sonra açık oturumu payasbebefiyat paneline bağlar.",
   "action": {
     "default_popup": "popup.html",

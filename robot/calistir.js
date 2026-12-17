@@ -54,9 +54,9 @@ async function main() {
   for (const f of sirali) {
     if (SADECE && f.ad !== SADECE && !f.bizim) continue;
     if (!f.aktif || !(f.listeAdresleri || []).length) continue;
-    // Tek firma taranırken bizim site son 6 saatte taranmışsa tekrar taranmaz (4000+ ürün, gereksiz bekleme)
-    if (SADECE && f.bizim && f.sonTarama && f.durum !== 'sirada' && Date.now() - new Date(f.sonTarama).getTime() < 6 * 3600e3) {
-      console.log(`\n▶ ${f.ad}: son 6 saatte tarandı, atlandı`);
+    // Bizim site yalnız bir kez (ilk taramada) ya da özellikle istenince ("Payas Bebe" kartından Tara) taranır
+    if (f.bizim && f.sonTarama && SADECE !== f.ad) {
+      console.log(`\n▶ ${f.ad}: daha önce tarandı, atlandı (yeniden taramak için kartından "Tara" deyin)`);
       continue;
     }
     const girisVar = !!(f.kullanici && f.sifre);

@@ -88,14 +88,13 @@ async function basla() {
       const oturum = await oturumuTopla(tab);
       if (!oturum.cookies.length) throw new Error('Bu sitede açık oturum bulunamadı. Önce siteye giriş yapın.');
       const firmaId = document.getElementById('firma').value;
-      await api(`/firmalar/${firmaId}/oturum`, { oturum, sayfa: tab.url, listeyeEkle: document.getElementById('liste').checked });
-      const ad = firmalar.find((f) => f.id === firmaId)?.ad || '';
-      sonuc.innerHTML = `<div class="mesaj iyi">Bağlandı. Fiyatlar bir sonraki taramada çekilecek.</div><button id="tara" style="width:100%;margin-top:8px">Şimdi tara</button>`;
-      document.getElementById('tara').addEventListener('click', async (t) => {
-        t.target.disabled = true;
-        try { await api('/tara', { firma: ad }); t.target.textContent = 'Robot başladı (birkaç dakika sürer)'; }
-        catch (er) { t.target.textContent = er.message; }
-      });
+      const cevap = await api(`/firmalar/${firmaId}/oturum`, { oturum, sayfa: tab.url, listeyeEkle: document.getElementById('liste').checked });
+      const t = cevap.tarama;
+      const metin = t && t.ok
+        ? (t.sirada ? 'Bağlandı. Robot şu an başka bir taramada; o bitince bu firmanın fiyatlarını çekecek.' : 'Bağlandı. Robot şimdi fiyatları çekiyor (birkaç dakika). Panelde bildirim olarak görünecek.')
+        : t && t.anahtarYok ? 'Bağlandı. Hemen taraması için panelde Ayarlar > GitHub anahtarı girilmeli; şimdilik sıradaki taramada çekilecek.'
+        : 'Bağlandı, ama robot başlatılamadı. Panelde firmanın kartından "Tara" diyebilirsiniz.';
+      sonuc.innerHTML = `<div class="mesaj ${t && t.ok ? 'iyi' : 'kotu'}">${esc(metin)}</div>`;
       b.textContent = 'Tekrar bağla';
     } catch (er) {
       sonuc.innerHTML = `<div class="mesaj kotu">${esc(er.message)}</div>`;

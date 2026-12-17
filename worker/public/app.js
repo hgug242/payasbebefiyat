@@ -50,7 +50,7 @@
     bagli: ['Bağlı', 'yesil'],
     dustu: ['Oturum düştü', 'turuncu'],
     hata: ['Sorun var', 'kirmizi'],
-    sirada: ['Sıradaki taramada girilecek', 'gri'],
+    sirada: ['Giriş yapılıyor', 'gri'],
     bekliyor: ['Giriş bekliyor', 'gri']
   };
 
@@ -444,8 +444,11 @@
     }));
     const girisBtn = $('#ff-giris-btn');
     if (girisBtn) girisBtn.addEventListener('click', () => mesgul(girisBtn, async () => {
-      await api(`/firmalar/${f.id}`, { method: 'PUT', body: { ...formVerisi(), girisIstegi: true } });
-      sonuc('iyi', `Kaydedildi. Robot bir sonraki taramada (${sonrakiTarama()}) giriş yapıp fiyatları çekecek; sonuç bildirim olarak gelecek.`);
+      const r = await api(`/firmalar/${f.id}`, { method: 'PUT', body: { ...formVerisi(), girisIstegi: true } });
+      const t = r.tarama;
+      if (t && t.ok) { sonuc('iyi', t.sirada ? 'Kaydedildi. Robot şu an başka bir taramada; o biter bitmez bu firmaya giriş yapıp fiyatları çekecek.' : 'Kaydedildi. Robot şimdi giriş yapıp fiyatları çekiyor (birkaç dakika). Sonuç bildirim olarak gelecek.'); taramayiIzle(); }
+      else if (t && t.anahtarYok) sonuc('kotu', `Kaydedildi, ama hemen taramak için Ayarlar'a GitHub anahtarı girilmeli. Şimdilik ${sonrakiTarama()} taramasında girecek.`);
+      else sonuc('kotu', `Kaydedildi. Robot başlatılamadı (${t ? t.mesaj : 'bilinmeyen hata'}); ${sonrakiTarama()} taramasında girecek.`);
       firmalarSayfasi();
     }));
     const silBtn = $('#ff-sil');

@@ -388,7 +388,10 @@ async function panelApi(req, env, yol, yontem, govde, url) {
       if (eskiGiris !== [f.girisAdresi, f.kullanici, f.sifre].join('|')) { f.oturum = null; if (f.kullanici) { f.durum = 'sirada'; f.mesaj = 'Bir sonraki taramada giriş yapılacak.'; } }
       if (b.girisIstegi) { f.durum = 'sirada'; f.mesaj = 'Bir sonraki taramada giriş yapılacak.'; }
       await firmaKaydet(env, f);
-      return json(disari(f));
+      // Giriş istendiyse robot hemen bu firma için çalıştırılır (17:00'yi beklemeden)
+      const tarama = f.durum === 'sirada' && !f.bizim ? await taramaTetikle(env, f.ad) : null;
+      if (tarama && tarama.ok) { f.mesaj = 'Robot giriş yapıp fiyatları çekiyor…'; await firmaKaydet(env, f); }
+      return json({ ...disari(f), tarama });
     }
     if (yontem === 'DELETE') {
       if (f.bizim) return hata('Kendi firmamız silinemez');
@@ -421,7 +424,8 @@ async function panelApi(req, env, yol, yontem, govde, url) {
       if (b.listeyeEkle && !f.listeAdresleri.includes(u.href)) f.listeAdresleri = [...f.listeAdresleri.filter((x) => x !== f.siteAdresi || f.listeAdresleri.length > 1), u.href];
     } catch {}
     await firmaKaydet(env, f);
-    return json({ ok: true, firma: disari(f) });
+    const tarama = f.bizim ? null : await taramaTetikle(env, f.ad); // elle girişten hemen sonra fiyatlar çekilir
+    return json({ ok: true, firma: disari(f), tarama });
   }
   if ((m = yol.match(/^\/api\/firmalar\/(\w+)\/urunler$/))) {
     const q = '%' + (url.searchParams.get('q') || '') + '%';
@@ -508,15 +512,11 @@ async function panelApi(req, env, yol, yontem, govde, url) {
     return json({ ok: true });
   }
   if (yol === '/api/tara' && yontem === 'POST') {
-    const anahtar = await coz(env, await ayarAl(env, 'github_anahtari'));
-    if (!anahtar) return hata('Şimdi tara için Ayarlar ekranından GitHub anahtarı girilmeli.', 400, { anahtarYok: true });
     const { firma } = await govde();
-    const durum = await sonCalisma(env, anahtar);
-    if (durum && durum.durum !== 'completed') return json({ ok: true, zatenCalisiyor: true, ...durum });
-    const r = await githubIstek(anahtar, env, '/actions/workflows/robot.yml/dispatches', { ref: 'main', inputs: { firma: firma || '' } });
-    if (!r.ok) return hata('Robot başlatılamadı: GitHub ' + r.status);
-    await ayarYaz(env, 'son_tetik', simdi());
-    return json({ ok: true });
+    const r = await taramaTetikle(env, firma || '');
+    if (r.anahtarYok) return hata('Şimdi tara için Ayarlar ekranından GitHub anahtarı girilmeli.', 400, { anahtarYok: true });
+    if (!r.ok) return hata(r.mesaj);
+    return json(r);
   }
   if (yol === '/api/tara-durum') {
     const anahtar = await coz(env, await ayarAl(env, 'github_anahtari'));
@@ -575,4 +575,18 @@ function fiyatCoz(metin) {
   else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   const n = parseFloat(s);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+
+
+// Robotu GitHub'da hemen çalıştırır. Robot zaten çalışıyorsa sıraya eklenir (bitince bu firma taranır).
+async function taramaTetikle(env, firma) {
+  const anahtar = await coz(env, await ayarAl(env, 'github_anahtari'));
+  if (!anahtar) return { ok: false, anahtarYok: true, mesaj: 'GitHub anahtarı girilmemiş.' };
+  const durum = await sonCalisma(env, anahtar).catch(() => null);
+  const calisiyor = durum && durum.durum !== 'completed';
+  if (calisiyor && !firma) return { ok: true, zatenCalisiyor: true, ...durum };
+  const r = await githubIstek(anahtar, env, '/actions/workflows/robot.yml/dispatches', { ref: 'main', inputs: { firma: firma || '' } });
+  if (!r.ok) return { ok: false, mesaj: 'Robot başlatılamadı: GitHub ' + r.status };
+  await ayarYaz(env, 'son_tetik', simdi());
+  return { ok: true, sirada: !!calisiyor };
 }
