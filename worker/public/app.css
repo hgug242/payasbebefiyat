@@ -239,3 +239,6 @@ details.gelismis[open]{display:flex;flex-direction:column;gap:12px}
 /* Şimdi tara: masaüstünde yan menüde, telefonda başlıkta */
 .ust .tara-btn{display:none}
 @media (max-width: 860px){ .ust .tara-btn{display:inline-flex;min-height:40px;padding:0 12px;font-size:13px;flex:none} }
+/* Yenile düğmesi */
+.yenile-btn{min-height:44px;padding:0 14px}
+@media (max-width: 860px){ .yenile-btn{min-height:40px;padding:0 10px} .yenile-yazi{display:none} }

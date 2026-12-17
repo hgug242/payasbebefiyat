@@ -85,6 +85,7 @@
     return `<div class="ust">
       <div><div class="etiket">${esc(etiket)}</div><h1>${esc(baslik)}</h1></div>
       <div class="ust-arac">
+        <button class="btn yenile-btn" type="button" data-yenile aria-label="Sayfayı yenile" title="Yenile"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span class="yenile-yazi">Yenile</span></button>
         <button class="btn koyu tara-btn" type="button" data-tara-hepsi>${taramaDurum.calisiyor ? '<span class="yukleniyor"></span> Taranıyor…' : 'Şimdi tara'}</button>
         <a class="zil" href="#/bildirimler" aria-label="Bildirimler, ${durum.okunmamis} yeni">${IKON.zil}${durum.okunmamis ? `<span class="nokta">${durum.okunmamis > 99 ? '99+' : durum.okunmamis}</span>` : ''}</a>
       </div>
@@ -239,7 +240,7 @@
           <span style="font-size:12px;font-weight:700;letter-spacing:.1em;color:#FFD3DE">BİZİM ÜRÜN</span>
           <h1>${esc(u.ad)}</h1>
           ${altYazi}
-          ${u.link ? `<a href="${esc(u.link)}" target="_blank" rel="noopener" style="color:#F3DDA8;font-size:13px">payasbebe.com'da aç ↗</a>` : ''}
+          ${u.link ? `<a href="${esc(u.link)}" target="_blank" rel="noopener" style="font-size:13px;font-weight:600">payasbebe.com'da aç ↗</a>` : ''}
         </div>
         <div class="kutular">
           <div class="kutu"><span>Bizim fiyat</span><b>${TL(u.fiyat)}</b></div>
@@ -258,7 +259,7 @@
               const fark = Math.round((u.fiyat - f.fiyat) * 100) / 100;
               const renk = fark > 0 ? 'r-kirmizi' : fark < 0 ? 'r-yesil' : '';
               return `<div class="fsatir ${f.durum === 'oneri' ? 'oneri' : ''}">
-                <span><b>${esc(f.firma)}</b><br><a href="${esc(f.link)}" target="_blank" rel="noopener" style="font-size:12px">${esc(f.rakipAd)} ↗</a></span>
+                <span><b>${esc(f.firma)}</b><br><a href="${esc(f.link)}" target="_blank" rel="noopener" style="font-size:12px">${esc(f.rakipAd)} ↗</a>${u.link && f.link ? `<br><button class="btn kucuk" type="button" data-iki="${esc(u.link)}|${esc(f.link)}" style="margin-top:6px">İki siteyi yan yana aç</button>` : ''}</span>
                 <span class="sag"><b class="${renk}">${TL(f.fiyat)}</b><br><span class="alt ${renk}" style="font-size:12px">${fark > 0 ? TL(fark) + ' ucuz' : fark < 0 ? TL(-fark) + ' pahalı' : 'aynı'}</span></span>
                 <span class="c-degisim" style="font-size:13px;color:var(--orta)">${f.oncekiFiyat != null ? `${TL(f.oncekiFiyat)} → ${TL(f.fiyat)}<br>` : 'Değişmedi<br>'}<span class="r-soluk">${zaman(f.sonDegisim)}</span>${f.aktif ? '' : '<br><span class="r-turuncu">Sitede yok</span>'}</span>
                 <span class="c-eslesme">${f.durum === 'onayli'
@@ -644,6 +645,23 @@
     }
   }
   document.addEventListener('click', (e) => {
+    const y = e.target.closest('[data-yenile]');
+    if (y) {
+      y.querySelector('svg').style.animation = 'don .8s linear infinite';
+      Promise.all([yonlendir(), sayaciGuncelle()]).finally(() => { const s = document.querySelector('[data-yenile] svg'); if (s) s.style.animation = ''; });
+      return;
+    }
+    const iki = e.target.closest('[data-iki]');
+    if (iki) {
+      const [bizim, rakip] = iki.dataset.iki.split('|');
+      const a = window.open(bizim, '_blank');
+      const b = window.open(rakip, '_blank');
+      try { if (a) a.opener = null; if (b) b.opener = null; } catch {}
+      if (!a || !b) {
+        iki.outerHTML = `<span class="uyari-kutu bilgi" style="display:block;margin-top:6px;font-size:12px">Chrome ikinci sekmeyi engelledi. Adres çubuğunun sağındaki simgeden bu panel için "açılır pencerelere izin ver" deyip tekrar basın. Ya da: <a href="${esc(bizim)}" target="_blank" rel="noopener">bizdeki ürün</a> · <a href="${esc(rakip)}" target="_blank" rel="noopener">rakipteki ürün</a></span>`;
+      }
+      return;
+    }
     const h = e.target.closest('[data-tara-hepsi]');
     if (h) return taramaBaslat('');
     const f = e.target.closest('[data-tara-firma]');
