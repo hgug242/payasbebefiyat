@@ -265,3 +265,4 @@ details.gelismis[open]{display:flex;flex-direction:column;gap:12px}
   .firma-ozet>div{padding:10px 14px}
   .c-fark small{display:inline}
 }
+.ust-arac{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}

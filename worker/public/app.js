@@ -665,6 +665,7 @@
     document.querySelectorAll('.ilerleme').forEach((x) => x.remove());
     if (taramaDurum.calisiyor) {
       document.querySelectorAll('[data-tara-hepsi]').forEach((b) => {
+        if (b.closest('.ust')) return; // üst başlıkta çubuk yok (yalnız düğme yazısı)
         b.insertAdjacentHTML('afterend', `<div class="ilerleme" title="${esc(taramaDurum.metin)}"><i style="width:${y != null ? Math.max(3, y) : 8}%"${y == null ? ' class="belirsiz"' : ''}></i></div>`);
       });
     }
@@ -744,6 +745,11 @@
   try { durum.firma = localStorage.getItem('pbf-firma') || ''; } catch {}
   (async function basla() {
     durum.ayarlar = await api('/ayarlar').catch(() => ({}));
+    // Kenar çubuğundaki "Son tarama" yazısı her sayfada doğru görünsün
+    api('/firmalar').then((fl) => {
+      const son = fl.map((f) => f.sonTarama).filter(Boolean).sort().pop();
+      if (son && $('#son-tarama')) $('#son-tarama').textContent = 'Son tarama: ' + zaman(son);
+    }).catch(() => {});
     await yonlendir();
     await sayaciGuncelle();
     setInterval(sayaciGuncelle, 45000);

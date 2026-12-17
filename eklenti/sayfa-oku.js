@@ -4,6 +4,16 @@ function sayfadanUrunler(secici) {
   const temiz = (t) => (t || '').replace(/\s+/g, ' ').trim();
   const eskiMi = (el) => !!el.closest('del, s, strike, [class*="old" i], [class*="eski" i], [class*="regular" i], [class*="list-price" i]');
   const mutlak = (h) => { try { return new URL(h, location.href).href; } catch { return ''; } };
+  // Renk seçenekleri kutusundaki küçük resim/yazılar ürünün kendisi değildir
+  const RENK_SINIF = /^(other-?)?colou?rs?(-?(content|list|options|box|wrap|secenek))?$|swatch|othercolou?rs|^renk(ler|secenek)?$|^variant-?colou?rs?$/i;
+  const renkIcinde = (e, kart) => {
+    for (let x = e; x && x !== kart; x = x.parentElement) if ([...x.classList].some((c) => RENK_SINIF.test(c))) return true;
+    return false;
+  };
+  // "TL" yazısı yerine simge kullanan siteler (örn. <i class="icon-tl"></i>1113.75): simgeye ₺ yazılır ki fiyat tanınsın
+  for (const ik of document.querySelectorAll('i[class*="icon-tl" i], i[class*="fa-try" i], i[class*="lira" i], span[class*="icon-tl" i], [class*="tl-icon" i]')) {
+    if (!(ik.textContent || '').trim()) ik.textContent = '₺';
+  }
 
   function fiyatlar(kart) {
     const yeni = [], eski = [];
@@ -20,12 +30,21 @@ function sayfadanUrunler(secici) {
     let ad = '';
     if (secici.ad) ad = temiz(kart.querySelector(secici.ad)?.textContent);
     if (!ad) {
-      const aday = kart.querySelector('h1,h2,h3,h4,h5,[class*="name" i],[class*="title" i],[class*="baslik" i],[class*="isim" i]');
+      const aday = [...kart.querySelectorAll('h1,h2,h3,h4,h5,[class*="name" i],[class*="title" i],[class*="baslik" i],[class*="isim" i]')].find((e) => !renkIcinde(e, kart) && temiz(e.textContent).length > 3);
       ad = temiz(aday?.textContent);
     }
     if (!ad) {
-      const linkler = [...kart.querySelectorAll('a')].map((a) => temiz(a.getAttribute('title') || a.textContent));
+      const linkler = [...kart.querySelectorAll('a')].filter((a) => !renkIcinde(a, kart)).map((a) => temiz(a.getAttribute('title') || a.textContent));
       ad = linkler.sort((a, b) => b.length - a.length)[0] || '';
+    }
+    if (!ad) {
+      // İsim sınıfsız bir kutudaysa: karttaki en uzun, fiyat olmayan yazı
+      const yazilar = [...kart.querySelectorAll('div,span,p,strong,b')]
+        .filter((e) => e.children.length <= 1 && !renkIcinde(e, kart))
+        .map((e) => temiz(e.textContent))
+        .filter((t) => t.length >= 8 && t.length <= 160 && /[a-zçğıöşü]{3}/i.test(t) && !(fiyatRe.lastIndex = 0, fiyatRe.test(t)) && !/sepete|satın al|incele|stok|adet|kdv/i.test(t));
+      fiyatRe.lastIndex = 0;
+      ad = yazilar.sort((a, b) => b.length - a.length)[0] || '';
     }
     let fiyatMetin = '', eskiMetin = '';
     if (secici.fiyat) {
@@ -35,11 +54,11 @@ function sayfadanUrunler(secici) {
       fiyatMetin = f.yeni.join(' | ');
       eskiMetin = f.eski[0] || '';
     }
-    const a = secici.link ? kart.querySelector(secici.link) : kart.querySelector('a[href]');
+    const a = secici.link ? kart.querySelector(secici.link) : [...kart.querySelectorAll('a[href]')].find((x) => !/^(javascript|#)/i.test(x.getAttribute('href') || '#') && !renkIcinde(x, kart));
     const link = a ? mutlak(a.getAttribute('href')) : '';
     // Ürün fotoğrafı (tembel yüklemedeki data-src vb. dahil)
     let resim = '';
-    const img = secici.resim ? kart.querySelector(secici.resim) : kart.querySelector('img');
+    const img = secici.resim ? kart.querySelector(secici.resim) : ([...kart.querySelectorAll('img')].find((x) => !renkIcinde(x, kart)) || kart.querySelector('img'));
     if (img) {
       const aday = img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('data-lazy') || img.getAttribute('data-srcset') || img.getAttribute('srcset') || img.currentSrc || img.getAttribute('src') || '';
       const ilk = aday.split(',')[0].trim().split(' ')[0];
