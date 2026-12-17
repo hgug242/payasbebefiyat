@@ -377,7 +377,8 @@
       <form class="p-ic" id="firma-form" autocomplete="off">
         ${yeni ? `<div class="ikili"><div class="alan"><label for="ff-ad">Firma adı</label><input id="ff-ad" required></div><div class="alan"><label for="ff-adres">Adres</label><input id="ff-adres" placeholder="Vişne Cd. No:…"></div></div>` : ''}
         <div class="alan"><label for="ff-site">Site adresi</label><input id="ff-site" type="url" placeholder="https://www.firma.com" value="${esc(f.siteAdresi)}"></div>
-        ${f.bizim ? '' : `
+        ${f.bizim ? '<div class="uyari-kutu bilgi">payasbebe.com bayi fiyatlarını üye girişiyle gösteriyor. Fiyatlarımızı görebilen bir bayi hesabının bilgilerini girin.</div>' : ''}
+        ${`
         <div class="alan"><label for="ff-giris">Üye giriş sayfası</label><input id="ff-giris" type="url" placeholder="https://www.firma.com/uye-girisi" value="${esc(f.girisAdresi)}"></div>
         <div class="ikili">
           <div class="alan"><label for="ff-kul">Kullanıcı adı / e-posta</label><input id="ff-kul" autocomplete="off" value="${esc(f.kullanici)}"></div>
@@ -392,7 +393,7 @@
             <div class="alan"><label for="ff-fiyat">Fiyat seçicisi</label><input id="ff-fiyat" placeholder="boş = otomatik" value="${esc(s.fiyat)}"></div>
             <div class="alan"><label for="ff-adsec">Ürün adı seçicisi</label><input id="ff-adsec" placeholder="boş = otomatik" value="${esc(s.ad)}"></div>
             <div class="alan"><label for="ff-sonraki">Sonraki sayfa seçicisi</label><input id="ff-sonraki" placeholder="boş = otomatik" value="${esc(s.sonraki)}"></div>
-            ${f.bizim ? '' : `<div class="alan"><label for="ff-gk">Giriş: kullanıcı alanı</label><input id="ff-gk" placeholder="boş = otomatik" value="${esc(gs.kullanici)}"></div>
+            ${`<div class="alan"><label for="ff-gk">Giriş: kullanıcı alanı</label><input id="ff-gk" placeholder="boş = otomatik" value="${esc(gs.kullanici)}"></div>
             <div class="alan"><label for="ff-gb">Giriş: buton</label><input id="ff-gb" placeholder="boş = otomatik" value="${esc(gs.buton)}"></div>`}
             <div class="alan"><label for="ff-max">En fazla sayfa</label><input id="ff-max" type="number" min="1" max="200" value="${f.maxSayfa || 30}"></div>
           </div>
@@ -400,8 +401,7 @@
         <div id="ff-sonuc"></div>
       </form>
       <div class="p-alt">
-        ${yeni ? `<button class="btn koyu" type="button" id="ff-kaydet">Firmayı ekle</button>` : f.bizim ? `
-          <button class="btn koyu" type="button" id="ff-kaydet">Kaydet</button>` : `
+        ${yeni ? `<button class="btn koyu" type="button" id="ff-kaydet">Firmayı ekle</button>` : `
           <button class="btn koyu" type="button" id="ff-giris-btn">Kaydet ve giriş yap</button>`}
         ${!yeni && !f.bizim ? `<button class="btn kucuk" type="button" id="ff-sil" style="flex:0 0 auto;color:var(--kirmizi)">Firmayı sil</button>` : ''}
       </div>`);
@@ -417,7 +417,7 @@
       listeAdresleri: (deger('ff-liste') || '').split(/\n+/).map((x) => x.trim()).filter(Boolean),
       maxSayfa: deger('ff-max'),
       secici: { kart: deger('ff-kart'), fiyat: deger('ff-fiyat'), ad: deger('ff-adsec'), sonraki: deger('ff-sonraki') },
-      girisSecici: f.bizim ? undefined : { kullanici: deger('ff-gk') || '', buton: deger('ff-gb') || '' }
+      girisSecici: { kullanici: deger('ff-gk') || '', buton: deger('ff-gb') || '' }
     });
     const sonuc = (tip, html) => { $('#ff-sonuc').innerHTML = `<div class="uyari-kutu ${tip}">${html}</div>`; };
     const mesgul = async (btn, is) => {

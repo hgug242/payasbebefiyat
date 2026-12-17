@@ -54,7 +54,9 @@ async function main() {
   for (const f of sirali) {
     if (SADECE && f.ad !== SADECE && !f.bizim) continue;
     if (!f.aktif || !(f.listeAdresleri || []).length) continue;
-    if (f.girisGerekli && !f.oturum && !(f.kullanici && f.sifre)) continue; // giriş bilgisi girilmemiş
+    const girisVar = !!(f.kullanici && f.sifre);
+    f.girisGerekli = f.girisGerekli || girisVar; // bayi fiyatı için giriş gerekiyorsa (bizim site dahil)
+    if (f.girisGerekli && !f.oturum && !girisVar) continue; // giriş bilgisi girilmemiş
     const t = Date.now();
     console.log(`\n▶ ${f.ad}`);
     let girisYapildi = false;

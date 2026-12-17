@@ -90,7 +90,16 @@ async function firmalariYukle(env) {
     await env.DB.batch(stm);
     ({ results } = await env.DB.prepare('SELECT id, veri FROM firmalar ORDER BY sira').all());
   }
-  return results.map((r) => JSON.parse(r.veri));
+  const liste = results.map((r) => JSON.parse(r.veri));
+  // payasbebe.com: bayi fiyatları üye girişiyle görünür; tüm ürünler sayfası
+  const biz = liste.find((f) => f.bizim);
+  if (biz && !biz.girisAdresi) {
+    biz.girisAdresi = 'https://www.payasbebe.com/Uye/giris';
+    if (!biz.listeAdresleri.length || biz.listeAdresleri[0] === 'https://www.payasbebe.com') biz.listeAdresleri = ['https://www.payasbebe.com/urunler/all?siralama=kayitz'];
+    biz.maxSayfa = Math.max(biz.maxSayfa || 0, 200);
+    await env.DB.prepare('UPDATE firmalar SET veri = ? WHERE id = ?').bind(JSON.stringify(biz), biz.id).run();
+  }
+  return liste;
 }
 async function firmaAl(env, id) {
   const r = await env.DB.prepare('SELECT veri FROM firmalar WHERE id = ?').bind(id).first();
@@ -371,8 +380,8 @@ async function panelApi(req, env, yol, yontem, govde, url) {
       const eskiGiris = [f.girisAdresi, f.kullanici, f.sifre].join('|');
       await ayarUygula(env, f, b);
       // Giriş bilgisi değiştiyse eski oturum silinir, robot yeniden giriş yapar
-      if (eskiGiris !== [f.girisAdresi, f.kullanici, f.sifre].join('|')) { f.oturum = null; if (!f.bizim) { f.durum = 'sirada'; f.mesaj = 'Bir sonraki taramada giriş yapılacak.'; } }
-      if (b.girisIstegi && !f.bizim) { f.durum = 'sirada'; f.mesaj = 'Bir sonraki taramada giriş yapılacak.'; }
+      if (eskiGiris !== [f.girisAdresi, f.kullanici, f.sifre].join('|')) { f.oturum = null; if (f.kullanici) { f.durum = 'sirada'; f.mesaj = 'Bir sonraki taramada giriş yapılacak.'; } }
+      if (b.girisIstegi) { f.durum = 'sirada'; f.mesaj = 'Bir sonraki taramada giriş yapılacak.'; }
       await firmaKaydet(env, f);
       return json(disari(f));
     }
