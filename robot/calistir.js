@@ -41,6 +41,14 @@ async function api(yol, govde) {
   }
 }
 
+// Panelde "Taranıyor %42" görünsün diye ilerlemeyi bildirir (en fazla 8 saniyede bir)
+let sonIlerleme = 0;
+function ilerleme(yuzde, metin, zorla) {
+  if (!zorla && Date.now() - sonIlerleme < 8000) return;
+  sonIlerleme = Date.now();
+  api('/robot/ilerleme', { yuzde, metin }).catch(() => {});
+}
+
 const sure = (bas) => Math.round((Date.now() - bas) / 1000) + ' sn';
 
 async function main() {
@@ -51,9 +59,11 @@ async function main() {
   // Bizim site önce taranır
   const sirali = [...firmalar].sort((a, b) => (b.bizim ? 1 : 0) - (a.bizim ? 1 : 0));
   const ozet = [];
+  // Hangi firmaların taranacağı önceden belirlenir (ilerleme yüzdesi doğru çıksın)
+  const taranacak = [];
   for (const f of sirali) {
-    if (SADECE && f.ad !== SADECE && !f.bizim) continue;
     if (SADECE === '__eslestir') continue; // eklenti taradı, robot yalnız eşleştirir
+    if (SADECE && f.ad !== SADECE && !f.bizim) continue;
     if (!f.bizim && f.tarayan === 'eklenti') continue; // bu firmayı Chrome eklentisi tarıyor
     if (!f.aktif || !(f.listeAdresleri || []).length) continue;
     // Bizim site yalnız bir kez (ilk taramada) ya da özellikle istenince ("Payas Bebe" kartından Tara) taranır
@@ -64,6 +74,10 @@ async function main() {
     const girisVar = !!(f.kullanici && f.sifre);
     f.girisGerekli = f.girisGerekli || girisVar; // bayi fiyatı için giriş gerekiyorsa (bizim site dahil)
     if (f.girisGerekli && !f.oturum && !girisVar) continue; // giriş bilgisi girilmemiş
+    taranacak.push(f);
+  }
+  for (const [fi, f] of taranacak.entries()) {
+    const firmaPay = (pay) => Math.round(((fi + Math.min(1, pay)) / taranacak.length) * 90);
     const t = Date.now();
     console.log(`\n▶ ${f.ad}`);
     let girisYapildi = false;
@@ -77,11 +91,13 @@ async function main() {
       }
       girisYapildi = true;
     }
-    let s = await firmaTara(f);
+    ilerleme(firmaPay(0), `${f.ad} taranıyor`, true);
+    const sayfaIlerle = (n, son) => ilerleme(firmaPay(son ? n / son : n / (n + 8)), `${f.ad}: ${n}${son ? '/' + son : ''}. sayfa`);
+    let s = await firmaTara(f, { ilerle: sayfaIlerle });
     if (s.oturumDustu && f.kullanici && f.sifre && !girisYapildi) {
       const g = await otomatikGiris(f);
       console.log('  Oturum düşmüştü, yeniden giriş: ' + g.mesaj);
-      if (g.ok) { girisYapildi = true; s = await firmaTara(f); }
+      if (g.ok) { girisYapildi = true; s = await firmaTara(f, { ilerle: sayfaIlerle }); }
     }
     console.log(`  ${s.mesaj} (${sure(t)})`);
     const cevap = await api('/robot/firma', {
@@ -94,6 +110,7 @@ async function main() {
 
   // Eşleştirme
   console.log('\n▶ Eşleştirme');
+  ilerleme(92, 'Fotoğraflar karşılaştırılıyor', true);
   const t = Date.now();
   const durum = await api('/robot/eslestirme');
   const { yeni, sifirla, surum } = await eslestir({ ...durum, firmalar });

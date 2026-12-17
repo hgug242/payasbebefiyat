@@ -288,6 +288,11 @@ export default {
           return json({ firmalar: cikis, ayarlar: await panelAyarlari(env) });
         }
         if (yol === '/robot/firma' && yontem === 'POST') return taramaSonucuIsle(env, await govde());
+        if (yol === '/robot/ilerleme' && yontem === 'POST') {
+          const b = await govde();
+          await ayarYaz(env, 'robot_ilerleme', JSON.stringify({ yuzde: Math.max(0, Math.min(100, Math.round(Number(b.yuzde) || 0))), metin: String(b.metin || '').slice(0, 300), zaman: simdi() }));
+          return json({ ok: true });
+        }
         if (yol === '/robot/eslestirme' && yontem === 'GET') {
           const { results: urunler } = await env.DB.prepare('SELECT id, firma_id AS firmaId, ad, resim, fiyat FROM urunler WHERE aktif = 1').all();
           const { results: eslesmeler } = await env.DB.prepare('SELECT bizim_id AS bizimId, rakip_id AS rakipId, firma_id AS firmaId, durum, kaynak FROM eslesmeler').all();
@@ -530,18 +535,22 @@ async function panelApi(req, env, yol, yontem, govde, url) {
   }
   if (yol === '/api/eklenti-durum' && yontem === 'POST') {
     const b = await govde();
-    await ayarYaz(env, 'eklenti_durum', JSON.stringify({ calisiyor: !!b.calisiyor, metin: String(b.metin || '').slice(0, 300), zaman: simdi() }));
+    await ayarYaz(env, 'eklenti_durum', JSON.stringify({ calisiyor: !!b.calisiyor, metin: String(b.metin || '').slice(0, 300), yuzde: Number.isFinite(b.yuzde) ? Math.max(0, Math.min(100, Math.round(b.yuzde))) : null, zaman: simdi() }));
     return json({ ok: true });
   }
   if (yol === '/api/tara-durum') {
     const ek = JSON.parse((await ayarAl(env, 'eklenti_durum')) || 'null');
-    if (ek && ek.calisiyor && Date.now() - Date.parse(ek.zaman) < 20 * 60e3) return json({ durum: 'in_progress', eklenti: true, metin: ek.metin });
+    if (ek && ek.calisiyor && Date.now() - Date.parse(ek.zaman) < 20 * 60e3) return json({ durum: 'in_progress', eklenti: true, metin: ek.metin, yuzde: ek.yuzde });
     const anahtar = await coz(env, await ayarAl(env, 'github_anahtari'));
     if (!anahtar) return json({ durum: null });
     const d = await sonCalisma(env, anahtar);
     const tetik = await ayarAl(env, 'son_tetik');
     // Az önce başlatıldıysa GitHub listeye eklemeden önce de "sırada" göster
     if (tetik && (!d || d.baslangic < tetik) && Date.now() - Date.parse(tetik) < 90e3) return json({ durum: 'queued' });
+    if (d && d.durum === 'in_progress') {
+      const il = JSON.parse((await ayarAl(env, 'robot_ilerleme')) || 'null');
+      if (il && Date.now() - Date.parse(il.zaman) < 15 * 60e3 && il.zaman > d.baslangic) return json({ ...d, yuzde: il.yuzde, metin: il.metin });
+    }
     return json(d || { durum: null });
   }
   if (yol === '/api/ayarlar' && yontem === 'PUT') {

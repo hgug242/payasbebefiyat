@@ -102,12 +102,26 @@ async function asagiKaydir() {
     if (document.body.scrollHeight === h) break;
   }
 }
+// Sayfalamadaki en büyük sayfa numarası (ilerleme yüzdesi için)
+function sonSayfaNo() {
+  let enBuyuk = 0;
+  for (const a of document.querySelectorAll('a[href]')) {
+    const m = (a.getAttribute('href') || '').match(/[?&](?:page|sayfa|p|pg|pagenumber)=(\d{1,4})\b/i);
+    if (m) enBuyuk = Math.max(enBuyuk, Number(m[1]));
+  }
+  for (const a of document.querySelectorAll('[class*="pag" i] a, [class*="sayfa" i] a')) {
+    const t = a.textContent.trim();
+    if (/^\d{1,4}$/.test(t)) enBuyuk = Math.max(enBuyuk, Number(t));
+  }
+  return enBuyuk || null;
+}
 globalThis.pbf = {
   async oku(secici) {
     await asagiKaydir();
     return {
       urunler: sayfadanUrunler(secici || {}),
       sonraki: sonrakiAdres(secici || {}),
+      sonSayfa: sonSayfaNo(),
       sifre: !!document.querySelector('input[type="password"]'),
       engel: /bir dakika|just a moment|güvenlik doğrulaması|verify you are human|attention required/i.test(document.title + ' ' + (document.body ? document.body.innerText.slice(0, 400) : '')),
       adres: location.href

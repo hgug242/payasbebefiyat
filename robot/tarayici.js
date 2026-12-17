@@ -233,7 +233,7 @@ async function tumSiteAdresleri(page, adres, secici) {
 // --- Bir firmanın tüm liste sayfalarını tarar ---
 // Sayfa adresleri numaralıysa (…?sayfa=2) 6 sekmeyle aynı anda tarar; değilse "sonraki" bağlantısını izler.
 const ES_ZAMANLI = 6;
-async function firmaTara(firma, { sadeceIlkSayfa = false } = {}) {
+async function firmaTara(firma, { sadeceIlkSayfa = false, ilerle = () => {} } = {}) {
   const adresler = (firma.listeAdresleri || []).filter(Boolean);
   if (!adresler.length) return { ok: false, mesaj: 'Ürün listesi adresi girilmemiş.', urunler: [] };
 
@@ -243,12 +243,17 @@ async function firmaTara(firma, { sadeceIlkSayfa = false } = {}) {
   const urunler = [];
   const gorulen = new Set();
   let enCok = firma.maxSayfa || 30;
+  let sonSayfa = 0, okunanSayfa = 0;
 
   async function sayfaOku(page, adres) {
     await page.goto(adres, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.waitForTimeout(500);
     await asagiKaydir(page);
     const bulunan = await page.evaluate(sayfadanUrunler, firma.secici || {});
+    const sonNo = await page.evaluate(() => { let m = 0; for (const a of document.querySelectorAll('a[href]')) { const x = (a.getAttribute('href') || '').match(/[?&](?:page|sayfa|p|pg)=(\d{1,4})\b/i); if (x) m = Math.max(m, +x[1]); } return m; }).catch(() => 0);
+    if (sonNo > sonSayfa) sonSayfa = sonNo;
+    okunanSayfa++;
+    ilerle(okunanSayfa, sonSayfa || null);
     let yeni = 0;
     for (const u of bulunan) {
       const fiyat = fiyatCoz(u.fiyatMetin.split('|').map(fiyatCoz).filter(Boolean).sort((a, b) => a - b)[0]);

@@ -614,30 +614,47 @@
   window.addEventListener('hashchange', () => { if (!/^#\/|^#$/.test(location.hash) && location.hash) return; yonlendir(); window.scrollTo(0, 0); });
 
   // ---------- Şimdi tara: GitHub'daki robotu hemen çalıştırır ----------
-  const taramaDurum = { calisiyor: false, zamanlayici: null };
+  const taramaDurum = { calisiyor: false, zamanlayici: null, yuzde: null, metin: '' };
   function taraButonlariniGuncelle() {
+    const y = taramaDurum.yuzde;
+    const yazi = y != null ? `Taranıyor %${y}` : 'Taranıyor…';
     document.querySelectorAll('[data-tara-hepsi]').forEach((b) => {
       b.disabled = taramaDurum.calisiyor;
-      b.innerHTML = taramaDurum.calisiyor ? '<span class="yukleniyor"></span> Taranıyor…' : 'Şimdi tara';
+      b.innerHTML = taramaDurum.calisiyor ? `<span class="yukleniyor"></span> ${yazi}` : 'Şimdi tara';
     });
     document.querySelectorAll('[data-tara-firma]').forEach((b) => { b.disabled = taramaDurum.calisiyor; });
+    // İlerleme çubuğu: tara düğmelerinin altında
+    document.querySelectorAll('.ilerleme').forEach((x) => x.remove());
+    if (taramaDurum.calisiyor) {
+      document.querySelectorAll('[data-tara-hepsi]').forEach((b) => {
+        b.insertAdjacentHTML('afterend', `<div class="ilerleme" title="${esc(taramaDurum.metin)}"><i style="width:${y != null ? Math.max(3, y) : 8}%"${y == null ? ' class="belirsiz"' : ''}></i></div>`);
+      });
+    }
     const alt = $('#sonraki-tarama');
-    if (alt) alt.textContent = taramaDurum.calisiyor ? 'Robot şu an tarıyor (birkaç dakika sürer)' : 'Sonraki tarama: ' + sonrakiTarama();
+    if (alt) alt.textContent = taramaDurum.calisiyor ? (taramaDurum.metin || 'Tarama başlıyor…') + (y != null ? ` · %${y}` : '') : 'Sonraki tarama: ' + sonrakiTarama();
+  }
+  async function taramaKontrol() {
+    const d = await api('/tara-durum').catch(() => null);
+    if (d && (d.durum === 'completed' || d.durum === null)) {
+      clearInterval(taramaDurum.zamanlayici);
+      taramaDurum.calisiyor = false; taramaDurum.yuzde = null; taramaDurum.metin = '';
+      taraButonlariniGuncelle();
+      await sayaciGuncelle();
+      yonlendir();
+      return;
+    }
+    if (d) {
+      taramaDurum.yuzde = d.yuzde ?? null;
+      taramaDurum.metin = d.metin || (d.durum === 'queued' ? 'Robot sırada, birazdan başlayacak' : 'Robot hazırlanıyor (tarayıcı kuruluyor)');
+      taraButonlariniGuncelle();
+    }
   }
   function taramayiIzle() {
     taramaDurum.calisiyor = true;
     taraButonlariniGuncelle();
     clearInterval(taramaDurum.zamanlayici);
-    taramaDurum.zamanlayici = setInterval(async () => {
-      const d = await api('/tara-durum').catch(() => null);
-      if (d && (d.durum === 'completed' || d.durum === null)) {
-        clearInterval(taramaDurum.zamanlayici);
-        taramaDurum.calisiyor = false;
-        taraButonlariniGuncelle();
-        await sayaciGuncelle();
-        yonlendir();
-      }
-    }, 15000);
+    taramaDurum.zamanlayici = setInterval(taramaKontrol, 5000);
+    setTimeout(taramaKontrol, 1500);
   }
   async function taramaBaslat(firma) {
     // Chrome eklentisi kuruluysa rakipleri o tarar (sizin tarayıcınızda, sizin oturumunuzla)

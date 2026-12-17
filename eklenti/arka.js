@@ -33,9 +33,9 @@ let sonBildirim = 0;
 async function durumYaz(metin, ek = {}) {
   await chrome.storage.local.set({ tarama: { metin, zaman: Date.now(), ...ek } });
   // Panel de "taranıyor" göstersin (en fazla 20 saniyede bir haber verilir)
-  if (!ek.calisiyor || Date.now() - sonBildirim > 20000) {
+  if (!ek.calisiyor || Date.now() - sonBildirim > 8000) {
     sonBildirim = Date.now();
-    api('/eklenti-durum', { calisiyor: !!ek.calisiyor, metin }).catch(() => {});
+    api('/eklenti-durum', { calisiyor: !!ek.calisiyor, metin, yuzde: ek.yuzde }).catch(() => {});
   }
 }
 
@@ -85,7 +85,7 @@ function sayfaKalibi(adres2) {
 const anaSayfaMi = (a) => { try { return /^\/?(index(\.\w+)?|site\/index|anasayfa|home)?\/?$/i.test(new URL(a).pathname); } catch { return false; } };
 
 // ---------- Bir firmanın bütün sitesini tarar ----------
-async function firmaTara(f, sekmeId) {
+async function firmaTara(f, sekmeId, ilerle = async () => {}) {
   const secici = f.secici || {};
   let adresler = (f.listeAdresleri || []).filter(Boolean);
   if (!adresler.length && f.siteAdresi) adresler = [f.siteAdresi];
@@ -129,8 +129,8 @@ async function firmaTara(f, sekmeId) {
 
   const enCok = Math.max(f.maxSayfa || 30, 200);
   let ilkSayfa = true;
-  for (const baslangic of adresler) {
-    await durumYaz(`${f.ad}: ${urunler.length} ürün okundu…`, { calisiyor: true });
+  for (const [ai, baslangic] of adresler.entries()) {
+    await ilerle(ai / adresler.length, `${f.ad}: ${urunler.length} ürün okundu`);
     await git(sekmeId, baslangic);
     let s = await okuBekleyerek(sekmeId, secici);
     if (s.engel) return { ok: false, mesaj: 'Site güvenlik doğrulaması istiyor. Siteyi Chrome\'da bir kez açın, sonra tekrar deneyin.', urunler };
@@ -140,12 +140,15 @@ async function firmaTara(f, sekmeId) {
     ilkSayfa = false;
     ekle(s.urunler);
     const kalip = s.sonraki ? sayfaKalibi(s.sonraki) : null;
+    let son = s.sonSayfa || null;
+    const pay = (n) => (ai + Math.min(0.99, son ? n / son : n / (n + 8))) / adresler.length; // son sayfa bilinmiyorsa tahmini
     if (kalip) {
       for (let n = 2; n <= enCok; n++) {
         await git(sekmeId, kalip(n));
         const t = await okuBekleyerek(sekmeId, secici);
+        if (t.sonSayfa && t.sonSayfa > (son || 0)) son = t.sonSayfa;
         if (!ekle(t.urunler)) break; // yeni ürün yok: liste bitti
-        if (n % 5 === 0) await durumYaz(`${f.ad}: ${urunler.length} ürün okundu (${n}. sayfa)…`, { calisiyor: true });
+        await ilerle(pay(n), `${f.ad}: ${n}${son ? '/' + son : ''}. sayfa, ${urunler.length} ürün`);
       }
     } else {
       const ziyaret = new Set([baslangic]);
@@ -154,7 +157,9 @@ async function firmaTara(f, sekmeId) {
         ziyaret.add(adres);
         await git(sekmeId, adres);
         const t = await okuBekleyerek(sekmeId, secici);
+        if (t.sonSayfa && t.sonSayfa > (son || 0)) son = t.sonSayfa;
         if (!ekle(t.urunler)) break;
+        await ilerle(pay(n), `${f.ad}: ${n}${son ? '/' + son : ''}. sayfa, ${urunler.length} ürün`);
         adres = t.sonraki;
       }
     }
@@ -175,10 +180,12 @@ async function taraHepsi(sadece) {
     const taranacak = firmalar.filter((f) => (f.listeAdresleri || []).length || f.siteAdresi);
     if (!taranacak.length) { await durumYaz('Taranacak firma yok. Rakip sitelere girip "Bu siteyi panele bağla" deyin.'); return { ok: false }; }
     pencere = await pencereAc();
-    for (const f of taranacak) {
-      await durumYaz(`${f.ad} taranıyor…`, { calisiyor: true });
+    for (const [i, f] of taranacak.entries()) {
+      const toplam = taranacak.length;
+      const ilerle = (pay, metin) => durumYaz(`${metin} (${i + 1}/${toplam}. firma)`, { calisiyor: true, yuzde: Math.round(((i + Math.max(0, Math.min(1, pay))) / toplam) * 100) });
+      await ilerle(0, `${f.ad} taranıyor`);
       let s;
-      try { s = await firmaTara(f, pencere.sekmeId); }
+      try { s = await firmaTara(f, pencere.sekmeId, ilerle); }
       catch (e) { s = { ok: false, mesaj: 'Tarama hatası: ' + e.message, urunler: [] }; }
       try { await api(`/firmalar/${f.id}/eklenti-tarama`, { ok: s.ok, mesaj: s.mesaj, urunler: s.urunler, oturumDustu: !!s.oturumDustu }); }
       catch (e) { s.mesaj += ' (panele gönderilemedi: ' + e.message + ')'; }
@@ -187,7 +194,7 @@ async function taraHepsi(sadece) {
     }
     // Fotoğraf eşleştirmesi robotta yapılır (yalnız eşleştirme, tarama yok)
     await api('/tara', { firma: '__eslestir' }).catch(() => {});
-    await durumYaz('Son tarama bitti. ' + ozet.join(' · '), { bitis: Date.now() });
+    await durumYaz('Son tarama bitti. ' + ozet.join(' · '), { bitis: Date.now(), yuzde: 100 });
     return { ok: true, ozet };
   } catch (e) {
     await durumYaz('Tarama yapılamadı: ' + e.message, { bitis: Date.now() });

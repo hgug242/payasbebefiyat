@@ -242,3 +242,8 @@ details.gelismis[open]{display:flex;flex-direction:column;gap:12px}
 /* Yenile düğmesi */
 .yenile-btn{min-height:44px;padding:0 14px}
 @media (max-width: 860px){ .yenile-btn{min-height:40px;padding:0 10px} .yenile-yazi{display:none} }
+/* Tarama ilerleme çubuğu */
+.ilerleme { height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--kirmizi, #BD1840) 14%, transparent); overflow: hidden; margin-top: 8px; }
+.ilerleme i { display: block; height: 100%; background: #BD1840; border-radius: inherit; transition: width .6s ease; }
+.ilerleme i.belirsiz { animation: ilerleme-kay 1.4s ease-in-out infinite; width: 30% !important; }
+@keyframes ilerleme-kay { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }

@@ -56,7 +56,7 @@ async function taramaKutusu() {
   async function ciz() {
     const { tarama, kilit } = await chrome.storage.local.get(['tarama', 'kilit']);
     const calisiyor = !!kilit;
-    kutu.innerHTML = `<button class="ana" id="hepsini-tara" ${calisiyor ? 'disabled' : ''}>${calisiyor ? 'Taranıyor…' : 'Tüm rakipleri şimdi tara'}</button>
+    kutu.innerHTML = `<button class="ana" id="hepsini-tara" ${calisiyor ? 'disabled' : ''}>${calisiyor ? 'Taranıyor' + (tarama && tarama.yuzde != null ? ' %' + tarama.yuzde : '…') : 'Tüm rakipleri şimdi tara'}</button>
       <p class="soluk" style="margin:6px 0 0">${esc(tarama ? tarama.metin : 'Eklenti her gün 09:00, 13:00 ve 17:00\'de (Chrome açıksa) rakipleri kendisi tarar.')}</p>`;
     const b = document.getElementById('hepsini-tara');
     b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Başlatıldı…'; await chrome.runtime.sendMessage({ tip: 'tara' }); setTimeout(ciz, 800); });
