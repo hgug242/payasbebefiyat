@@ -385,7 +385,8 @@
           <div class="alan"><label for="ff-kul">Kullanıcı adı / e-posta</label><input id="ff-kul" autocomplete="off" value="${esc(f.kullanici)}"></div>
           <div class="alan"><label for="ff-sifre">Şifre</label><input id="ff-sifre" type="password" autocomplete="new-password" placeholder="${f.sifreKayitli ? '•••••• (kayıtlı)' : ''}"></div>
         </div>
-        <small style="color:var(--soluk);font-size:12px;line-height:1.45">Şifre şifrelenerek saklanır. Robot bir sonraki taramada bu bilgilerle giriş yapar; oturum düşerse kendisi tekrar girer.</small>`}
+        <small style="color:var(--soluk);font-size:12px;line-height:1.45">Şifre şifrelenerek saklanır. Robot bir sonraki taramada bu bilgilerle giriş yapar; oturum düşerse kendisi tekrar girer.</small>
+        ${f.bizim ? '' : `<div class="uyari-kutu bilgi"><b>Kendim girmek istiyorum:</b> Siteye Chrome'da kendiniz girin (SMS kodu varsa onu da siz geçin), sonra araç çubuğundaki <b>payasbebefiyat bağlayıcı</b> eklentisine basıp "Bu siteyi panele bağla" deyin. Bu durumda yukarıdaki kullanıcı adı ve şifreyi boş bırakabilirsiniz.${f.durum === 'bagli' && f.mesaj && f.mesaj.includes('Tarayıcıdan') ? '<br><span class="r-yesil">Bu firma tarayıcıdan bağlandı.</span>' : ''}</div>`}`}
         <div class="alan"><label for="ff-liste">Ürün listesi sayfaları</label><textarea id="ff-liste" placeholder="Her satıra bir kategori ya da tüm ürünler sayfası">${esc((f.listeAdresleri || []).join('\n'))}</textarea><small>Fiyatların göründüğü liste sayfaları. “Sonraki sayfa” bağlantısı otomatik takip edilir.</small></div>
         <details class="gelismis">
           <summary>Gelişmiş ayarlar (genelde gerekmez)</summary>

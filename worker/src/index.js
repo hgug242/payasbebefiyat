@@ -76,7 +76,7 @@ async function cerezGecerli(env, req) {
 }
 async function cerezOlustur(env) {
   const bitis = String(Date.now() + 365 * 864e5);
-  return `pbf=${bitis}.${await hmac(env, bitis)}; Path=/; Max-Age=${365 * 86400}; HttpOnly; Secure; SameSite=Lax`;
+  return `pbf=${bitis}.${await hmac(env, bitis)}; Path=/; Max-Age=${365 * 86400}; HttpOnly; Secure; SameSite=None`;
 }
 
 // ---------------- Firmalar ----------------
@@ -348,7 +348,8 @@ async function panelApi(req, env, yol, yontem, govde, url) {
     const [firmalar, ayar] = await Promise.all([firmalariYukle(env), panelAyarlari(env)]);
     const { results: urunler } = await env.DB.prepare('SELECT id, firma_id, ad, link, fiyat, aktif FROM urunler WHERE aktif = 1').all();
     const { results: eslesmeler } = await env.DB.prepare("SELECT bizim_id, rakip_id, firma_id FROM eslesmeler WHERE durum = 'onayli'").all();
-    return json(ozetHesapla({ firmalar, urunler, eslesmeler, ayar }));
+    // Giriş çerezini tazele (eklentinin de kullanabilmesi için)
+    return json(ozetHesapla({ firmalar, urunler, eslesmeler, ayar }), 200, { 'set-cookie': await cerezOlustur(env) });
   }
   if ((m = yol.match(/^\/api\/urun\/(\w+)$/))) {
     const bu = await env.DB.prepare('SELECT * FROM urunler WHERE id = ?').bind(m[1]).first();
@@ -395,6 +396,28 @@ async function panelApi(req, env, yol, yontem, govde, url) {
       ]);
       return json({ ok: true });
     }
+  }
+  // Chrome eklentisi: kullanıcı siteye kendisi girer, açık oturum buraya gönderilir
+  if ((m = yol.match(/^\/api\/firmalar\/(\w+)\/oturum$/)) && yontem === 'POST') {
+    const f = await firmaAl(env, m[1]);
+    if (!f) return hata('Firma yok', 404);
+    const b = await govde();
+    const oturum = b.oturum;
+    if (!oturum || !Array.isArray(oturum.cookies)) return hata('Oturum bilgisi yok');
+    const metin = JSON.stringify({ cookies: oturum.cookies.slice(0, 300), origins: (oturum.origins || []).slice(0, 3) });
+    if (metin.length > 300000) return hata('Oturum bilgisi çok büyük');
+    f.oturum = await sifrele(env, metin);
+    f.girisGerekli = true;
+    f.durum = 'bagli';
+    f.mesaj = 'Tarayıcıdan elle giriş yapıldı.';
+    f.sonGiris = simdi();
+    try {
+      const u = new URL(b.sayfa);
+      if (!f.siteAdresi) f.siteAdresi = u.origin;
+      if (b.listeyeEkle && !f.listeAdresleri.includes(u.href)) f.listeAdresleri = [...f.listeAdresleri.filter((x) => x !== f.siteAdresi || f.listeAdresleri.length > 1), u.href];
+    } catch {}
+    await firmaKaydet(env, f);
+    return json({ ok: true, firma: disari(f) });
   }
   if ((m = yol.match(/^\/api\/firmalar\/(\w+)\/urunler$/))) {
     const q = '%' + (url.searchParams.get('q') || '') + '%';
