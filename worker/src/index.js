@@ -436,10 +436,11 @@ async function panelApi(req, env, yol, yontem, govde, url) {
     const b = await govde();
     const f = await firmaAl(env, m[1]);
     if (!f || f.bizim) return hata('Firma yok', 404);
-    if (!f.tarayan) { f.tarayan = 'eklenti'; await firmaKaydet(env, f); } // bundan sonra robot bu firmayı taramaz, eklenti tarar
     const urunler = (Array.isArray(b.urunler) ? b.urunler : []).slice(0, 20000)
       .filter((u) => u && typeof u.ad === 'string' && Number(u.fiyat) > 0)
       .map((u) => ({ ad: u.ad.slice(0, 200), fiyat: Number(u.fiyat), eskiFiyat: Number(u.eskiFiyat) || null, link: String(u.link || '').slice(0, 500), resim: String(u.resim || '').slice(0, 500) }));
+    // Eklenti başarıyla taradıysa bundan sonra robot bu firmayı taramaz (başarısızsa robot devam eder)
+    if (b.ok && urunler.length && f.tarayan !== 'eklenti') { f.tarayan = 'eklenti'; await firmaKaydet(env, f); }
     return taramaSonucuIsle(env, { firmaId: f.id, ok: !!b.ok && urunler.length > 0, oturumDustu: !!b.oturumDustu, mesaj: String(b.mesaj || '').slice(0, 300), urunler });
   }
   if ((m = yol.match(/^\/api\/firmalar\/(\w+)\/urunler$/))) {
