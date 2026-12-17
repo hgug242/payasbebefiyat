@@ -179,42 +179,93 @@ async function asagiKaydir(page) {
   }
 }
 
+// Sayfa 2 adresinden sayfa numarası kalıbını çıkarır: "...?sayfa=2" -> n => "...?sayfa=n"
+function sayfaKalibi(adres2) {
+  try {
+    const u = new URL(adres2);
+    for (const [k, v] of u.searchParams) {
+      if (v === '2') return (n) => { const x = new URL(adres2); x.searchParams.set(k, String(n)); return x.href; };
+    }
+    const m = u.pathname.match(/^(.*[\/\-_](?:page|sayfa|p)?[\/\-_=]?)2(\/?)$/i);
+    if (m) return (n) => { const x = new URL(adres2); x.pathname = m[1] + n + m[2]; return x.href; };
+  } catch {}
+  return null;
+}
+
 // --- Bir firmanın tüm liste sayfalarını tarar ---
+// Sayfa adresleri numaralıysa (…?sayfa=2) 6 sekmeyle aynı anda tarar; değilse "sonraki" bağlantısını izler.
+const ES_ZAMANLI = 6;
 async function firmaTara(firma, { sadeceIlkSayfa = false } = {}) {
   const adresler = (firma.listeAdresleri || []).filter(Boolean);
   if (!adresler.length) return { ok: false, mesaj: 'Ürün listesi adresi girilmemiş.', urunler: [] };
 
   const { tarayici, context } = await baglam(firma, true);
+  // Resim, yazı tipi ve video yüklenmesin: sayfalar çok daha hızlı açılır (resim adresleri yine okunur)
+  if (process.env.RESIMSIZ !== '0') await context.route('**/*', (r) => (['image', 'font', 'media'].includes(r.request().resourceType()) ? r.abort() : r.continue())).catch(() => {});
   const urunler = [];
   const gorulen = new Set();
+  const enCok = firma.maxSayfa || 30;
+
+  async function sayfaOku(page, adres) {
+    await page.goto(adres, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.waitForTimeout(500);
+    await asagiKaydir(page);
+    const bulunan = await page.evaluate(sayfadanUrunler, firma.secici || {});
+    let yeni = 0;
+    for (const u of bulunan) {
+      const fiyat = fiyatCoz(u.fiyatMetin.split('|').map(fiyatCoz).filter(Boolean).sort((a, b) => a - b)[0]);
+      if (!fiyat) continue;
+      const anahtar = u.link || u.ad;
+      if (gorulen.has(anahtar)) continue;
+      gorulen.add(anahtar);
+      yeni++;
+      urunler.push({ ad: u.ad.slice(0, 200), fiyat, eskiFiyat: fiyatCoz(u.eskiMetin), link: u.link, resim: u.resim });
+    }
+    return yeni;
+  }
+
   try {
     const page = await context.newPage();
     for (const baslangic of adresler) {
-      let adres = baslangic;
-      const ziyaret = new Set();
-      for (let sayfa = 0; adres && sayfa < (firma.maxSayfa || 30); sayfa++) {
-        if (ziyaret.has(adres)) break;
-        ziyaret.add(adres);
-        await page.goto(adres, { waitUntil: 'domcontentloaded', timeout: 45000 });
-        await page.waitForTimeout(1200);
-        if (firma.girisGerekli && (await sifreAlaniVarMi(page)) && urunler.length === 0 && sayfa === 0) {
-          const sayfadan = await page.evaluate(sayfadanUrunler, firma.secici || {});
-          if (!sayfadan.length) return { ok: false, oturumDustu: true, mesaj: 'Oturum kapalı: liste sayfası giriş istiyor.', urunler: [] };
-        }
-        await asagiKaydir(page);
-        const bulunan = await page.evaluate(sayfadanUrunler, firma.secici || {});
-        for (const u of bulunan) {
-          const fiyat = fiyatCoz(u.fiyatMetin.split('|').map(fiyatCoz).filter(Boolean).sort((a, b) => a - b)[0]);
-          if (!fiyat) continue;
-          const anahtar = u.link || u.ad;
-          if (gorulen.has(anahtar)) continue;
-          gorulen.add(anahtar);
-          urunler.push({ ad: u.ad.slice(0, 200), fiyat, eskiFiyat: fiyatCoz(u.eskiMetin), link: u.link, resim: u.resim });
-        }
-        if (sadeceIlkSayfa) break;
-        adres = await sonrakiSayfa(page, firma.secici || {});
+      // 1. sayfa
+      await page.goto(baslangic, { waitUntil: 'domcontentloaded', timeout: 45000 });
+      await page.waitForTimeout(800);
+      if (firma.girisGerekli && (await sifreAlaniVarMi(page)) && urunler.length === 0) {
+        const sayfadan = await page.evaluate(sayfadanUrunler, firma.secici || {});
+        if (!sayfadan.length) return { ok: false, oturumDustu: true, mesaj: 'Oturum kapalı: liste sayfası giriş istiyor.', urunler: [] };
       }
+      await sayfaOku(page, baslangic);
       if (sadeceIlkSayfa) break;
+      const ikinci = await sonrakiSayfa(page, firma.secici || {});
+      if (!ikinci) continue;
+      const kalip = sayfaKalibi(ikinci);
+
+      if (kalip) {
+        // Numaralı sayfalar: aynı anda birkaç sekme; boş ya da tekrar eden sayfa gelince durur
+        let siradaki = 2, son = enCok;
+        const isci = async () => {
+          const p = await context.newPage();
+          try {
+            while (siradaki <= son) {
+              const n = siradaki++;
+              let yeni = 0;
+              try { yeni = await sayfaOku(p, kalip(n)); } catch { try { yeni = await sayfaOku(p, kalip(n)); } catch {} }
+              if (yeni === 0 && n < son) son = n; // bu sayfada yeni ürün yok: liste bitti
+            }
+          } finally { await p.close().catch(() => {}); }
+        };
+        await Promise.all(Array.from({ length: ES_ZAMANLI }, isci));
+      } else {
+        // Numarasız: "sonraki" bağlantısını tek tek izle
+        let adres = ikinci;
+        const ziyaret = new Set([baslangic]);
+        for (let sayfa = 1; adres && sayfa < enCok; sayfa++) {
+          if (ziyaret.has(adres)) break;
+          ziyaret.add(adres);
+          await sayfaOku(page, adres);
+          adres = await sonrakiSayfa(page, firma.secici || {});
+        }
+      }
     }
     if (firma.girisGerekli) firma.oturum = await context.storageState().catch(() => firma.oturum);
     if (!urunler.length) return { ok: false, mesaj: 'Sayfada ürün bulunamadı. Seçicileri kontrol edin.', urunler };
