@@ -54,6 +54,11 @@ async function main() {
   for (const f of sirali) {
     if (SADECE && f.ad !== SADECE && !f.bizim) continue;
     if (!f.aktif || !(f.listeAdresleri || []).length) continue;
+    // Tek firma taranırken bizim site son 6 saatte taranmışsa tekrar taranmaz (4000+ ürün, gereksiz bekleme)
+    if (SADECE && f.bizim && f.sonTarama && f.durum !== 'sirada' && Date.now() - new Date(f.sonTarama).getTime() < 6 * 3600e3) {
+      console.log(`\n▶ ${f.ad}: son 6 saatte tarandı, atlandı`);
+      continue;
+    }
     const girisVar = !!(f.kullanici && f.sifre);
     f.girisGerekli = f.girisGerekli || girisVar; // bayi fiyatı için giriş gerekiyorsa (bizim site dahil)
     if (f.girisGerekli && !f.oturum && !girisVar) continue; // giriş bilgisi girilmemiş
