@@ -4,25 +4,26 @@ const isim = require('./eslestir');
 const gorsel = require('./gorsel');
 
 // Eşleştirme kuralları değişince sürüm artar; robot eski otomatik eşleşmeleri silip yeniden kurar
-const SURUM = 2;
+const SURUM = 4;
 
-// Kurallar (500 üründe en fazla 2-3 hata hedefi; emin değilse eşleştirmez):
-//  - Yaş aralığı, adet (3'lü/5'li) ya da ölçü (100x120) farklıysa asla eşleşmez
-//  - Desen/model kelimeleri ("hello cute bear", "dinozorlar dünyası") büyük ölçüde aynı olmalı
-//  - Fotoğraf da benzemeli (aynı kategorideki farklı ürünler bile ~0.90 benzer çıkar, bu yüzden tek başına yetmez)
-const ESIK = { onEleme: 0.2, fark: 0.03 };
+// Önce FOTOĞRAF, sonra isim/yaş/tür kontrolü (500 üründe en fazla 2-3 hata hedefi; emin değilse eşleştirmez).
+//  1) Bizim her ürünün fotoğrafı, rakibin TÜM ürün fotoğraflarıyla karşılaştırılır (DINOv2).
+//     Aynı ürün (aynı fotoğraf ya da aynı modelin başka renk çekimi) ~0.85-1.0; farklı desen ~0.65-0.80 çıkıyor.
+//  2) En benzer fotoğraf seçilir; yaş aralığı, adet, ölçü ya da ürün türü (takım/elbise/tulum…) farklıysa elenir.
+//  3) Fotoğraf neredeyse aynıysa isim farklı yazılsa bile kabul; benzerse desen adı da tutmalı.
+//  4) En iyi iki aday birbirine çok yakınsa (hangisi olduğu belli değilse) eşleştirmez.
+const ESIK = { ayniFoto: 0.92, benzerFoto: 0.84, fark: 0.025 };
 
-function puanla(b, r, izB, izR) {
+function puanla(b, r, foto) {
+  if (foto == null) return null;
   if (isim.catisma(b.ad, r.ad)) return null;
   const ad = isim.benzerlik(b.ad, r.ad);
   const ayirt = isim.ayirtBenzerlik(b.ad, r.ad);
-  const foto = gorsel.benzerlik(izB, izR);
   let kabul = false;
-  if (ayirt == null) kabul = foto != null && foto >= 0.95 && ad >= 0.8;        // ikisinde de desen adı yok
-  else if (ayirt >= 0.75 && (foto == null || foto >= 0.8)) kabul = true;        // desen adı aynı, fotoğraf çelişmiyor
-  else if (ayirt >= 0.5 && foto != null && foto >= 0.93) kabul = true;          // desen adı kısmen aynı, fotoğraf neredeyse aynı
-  const toplam = (ayirt ?? 0) * 0.5 + (foto ?? 0.8) * 0.3 + ad * 0.2;
-  return { kabul, toplam, ad: ayirt ?? ad, foto };
+  if (foto >= 0.97) kabul = true;                                                    // birebir aynı fotoğraf
+  else if (ayirt == null) kabul = foto >= 0.93;                                      // isimde desen adı yok: fotoğraf çok benzemeli
+  else if (foto >= ESIK.benzerFoto) kabul = ayirt >= 0.75;                            // aynı kesim farklı desen çok olur (ayıcıklı ≠ bear story): desen adı da aynı olmalı
+  return { kabul, toplam: foto + (ayirt ?? 0) * 0.03, ad: ayirt ?? ad, foto };
 }
 
 async function eslestir({ urunler, eslesmeler: tumEslesmeler, firmalar, surum }) {
@@ -30,40 +31,37 @@ async function eslestir({ urunler, eslesmeler: tumEslesmeler, firmalar, surum })
   // Kurallar değiştiyse eski otomatik eşleşmeler yok sayılır (elle yapılanlar ve 'Yanlış' denenler kalır)
   const eslesmeler = sifirla ? tumEslesmeler.filter((e) => e.kaynak !== 'otomatik') : tumEslesmeler;
   const biz = firmalar.find((f) => f.bizim);
-  const bizimler = urunler.filter((u) => u.firmaId === biz.id);
+  const bizimler = urunler.filter((u) => u.firmaId === biz.id && u.resim);
   const rakipFirmalar = firmalar.filter((f) => !f.bizim);
   const onayli = new Set(eslesmeler.filter((e) => e.durum === 'onayli').map((e) => e.bizimId + '|' + e.firmaId));
   const kullanilanRakip = new Set(eslesmeler.filter((e) => e.durum === 'onayli').map((e) => e.rakipId));
   const red = new Set(eslesmeler.filter((e) => e.durum === 'red').map((e) => e.bizimId + '|' + e.rakipId));
 
-  // Fotoğrafına bakılacak ürünleri seç: bizimkiler + ismen biraz benzeyen rakip ürünleri
-  const adaylar = []; // { b, f, rakipler: [r...] }
-  const gerekenFoto = new Set(bizimler.map((b) => b.resim));
+  const rakipUrunler = urunler.filter((u) => u.firmaId !== biz.id && u.resim && !kullanilanRakip.has(u.id));
+  if (!bizimler.length || !rakipUrunler.length) return { yeni: [], sifirla, surum: SURUM };
+  const izler = await gorsel.parmakIzleri([...bizimler, ...rakipUrunler].map((u) => u.resim));
+
+  const secimler = [];
   for (const f of rakipFirmalar) {
-    const rakipler = urunler.filter((u) => u.firmaId === f.id && !kullanilanRakip.has(u.id));
+    const rakipler = rakipUrunler.filter((u) => u.firmaId === f.id && izler.has(u.resim));
     if (!rakipler.length) continue;
     for (const b of bizimler) {
       if (onayli.has(b.id + '|' + f.id)) continue;
-      const uygun = rakipler.filter((r) => !red.has(b.id + '|' + r.id) && !isim.catisma(b.ad, r.ad) && isim.benzerlik(b.ad, r.ad) >= ESIK.onEleme);
-      if (!uygun.length) continue;
-      adaylar.push({ b, f, rakipler: uygun });
-      for (const r of uygun) gerekenFoto.add(r.resim);
+      const izB = izler.get(b.resim);
+      if (!izB) continue;
+      // Fotoğrafça en benzer 5 rakip ürün
+      const yakin = rakipler
+        .filter((r) => !red.has(b.id + '|' + r.id))
+        .map((r) => ({ r, foto: gorsel.benzerlik(izB, izler.get(r.resim)) }))
+        .sort((x, y) => y.foto - x.foto)
+        .slice(0, 5);
+      if (!yakin.length || yakin[0].foto < ESIK.benzerFoto) continue;
+      const puanlar = yakin.map(({ r, foto }) => ({ r, p: puanla(b, r, foto) })).filter((x) => x.p && x.p.kabul).sort((x, y) => y.p.toplam - x.p.toplam);
+      const [ilk, ikinci] = puanlar;
+      if (!ilk) continue;
+      if (ikinci && ilk.p.toplam - ikinci.p.toplam < ESIK.fark && ilk.p.foto < 0.96) continue; // iki aday çok yakın: emin değil
+      secimler.push({ bizimId: b.id, rakipId: ilk.r.id, firmaId: f.id, skor: Math.round(ilk.p.foto * 1000) / 1000, bizimAd: b.ad, rakipAd: ilk.r.ad, firma: f.ad, ad: ilk.p.ad, foto: ilk.p.foto });
     }
-  }
-  if (!adaylar.length) return { yeni: [], sifirla, surum: SURUM };
-  const izler = await gorsel.parmakIzleri([...gerekenFoto]);
-
-  // Her bizim ürün için her firmada en iyi aday
-  const secimler = [];
-  for (const { b, f, rakipler } of adaylar) {
-    const puanlar = rakipler
-      .map((r) => ({ r, p: puanla(b, r, izler.get(b.resim), izler.get(r.resim)) }))
-      .filter((x) => x.p)
-      .sort((x, y) => y.p.toplam - x.p.toplam);
-    const [ilk, ikinci] = puanlar;
-    if (!ilk || !ilk.p.kabul) continue;
-    if (ikinci && ilk.p.toplam - ikinci.p.toplam < ESIK.fark && ikinci.p.kabul) continue; // iki aday da çok yakın: emin değil
-    secimler.push({ bizimId: b.id, rakipId: ilk.r.id, firmaId: f.id, skor: Math.round(ilk.p.toplam * 1000) / 1000, bizimAd: b.ad, rakipAd: ilk.r.ad, firma: f.ad, ad: ilk.p.ad, foto: ilk.p.foto });
   }
 
   // Bir rakip ürünü yalnız bir bizim ürünle eşleşebilir: en yüksek puanlı kalır

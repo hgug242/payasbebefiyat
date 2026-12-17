@@ -131,11 +131,11 @@
       ${s.oneri ? `<div class="uyari-kutu bilgi">${s.oneri} eşleşme onayınızı bekliyor. Ürün detayında “Aynı ürün” ya da “Değil” deyin.</div>` : ''}
       <section class="kart" style="overflow:hidden" id="liste">
         <div class="liste-bas">
-          <h2>Tüm ürünler</h2>
+          <h2>Rakiplerde bulunan ürünler</h2>
           <label class="gizli" for="ara">Ürün ara</label>
           <input class="ara" id="ara" type="search" placeholder="Ürün ara…" value="${esc(durum.arama)}">
           <div class="sekme" role="group" aria-label="Filtre">
-            ${[['hepsi', 'Tümü'], ['ucuz', 'Rakip ucuz'], ['biz', 'Biz ucuzuz'], ['yok', 'Eşleşmesi yok']]
+            ${[['hepsi', 'Tümü'], ['ucuz', 'Rakip ucuz'], ['biz', 'Biz ucuzuz']]
               .map(([k, a]) => `<button type="button" data-filtre="${k}" class="${durum.filtre === k ? 'secili' : ''}">${a}</button>`).join('')}
           </div>
         </div>
@@ -192,12 +192,13 @@
     const o = durum.ozet;
     const q = durum.arama.toLocaleLowerCase('tr-TR').trim();
     const f = durum.filtre;
+    // Rakipte karşılığı olmayan ürünler listede gösterilmez; yalnız aramada çıkar (elle eşleştirmek için)
     const liste = o.urunler.filter((u) =>
-      (!q || u.ad.toLocaleLowerCase('tr-TR').includes(q)) &&
+      (q ? u.ad.toLocaleLowerCase('tr-TR').includes(q) : u.durum !== 'eslesme_yok') &&
       (f === 'hepsi' || (f === 'ucuz' && (u.durum === 'rakip_ucuz' || u.durum === 'yakin')) ||
        (f === 'biz' && (u.durum === 'biz_ucuz' || u.durum === 'esit')) || (f === 'yok' && u.durum === 'eslesme_yok')));
     if (!liste.length) {
-      $('#satirlar').innerHTML = `<div class="bos">${o.urunler.length ? 'Bu filtrede ürün yok.' : 'Henüz ürün yok.'}</div>`;
+      $('#satirlar').innerHTML = `<div class="bos">${q ? 'Aramaya uyan ürün yok.' : o.urunler.length ? 'Rakiplerde henüz aynı ürün bulunamadı. Robot her taramada fotoğraflara bakıp yeni eşleşmeleri ekliyor; bir ürünü kendiniz eşleştirmek isterseniz yukarıdan adını arayın.' : 'Henüz ürün yok.'}</div>`;
       return;
     }
     const gorunen = liste.slice(0, durum.gosterilen);
@@ -259,7 +260,7 @@
               const fark = Math.round((u.fiyat - f.fiyat) * 100) / 100;
               const renk = fark > 0 ? 'r-kirmizi' : fark < 0 ? 'r-yesil' : '';
               return `<div class="fsatir ${f.durum === 'oneri' ? 'oneri' : ''}">
-                <span><b>${esc(f.firma)}</b><br><a href="${esc(f.link)}" target="_blank" rel="noopener" style="font-size:12px">${esc(f.rakipAd)} ↗</a>${u.link && f.link ? `<br><button class="btn kucuk" type="button" data-iki="${esc(u.link)}|${esc(f.link)}" style="margin-top:6px">İki siteyi yan yana aç</button>` : ''}</span>
+                <span><b>${esc(f.firma)}</b><br><a href="${esc(f.link)}" target="_blank" rel="noopener" style="font-size:12px">${esc(f.rakipAd)} ↗</a>${u.link && f.link ? `<br><span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn koyu kucuk" href="${esc(u.link)}" target="_blank" rel="noopener">Bizim sitede aç ↗</a><a class="btn kucuk" href="${esc(f.link)}" target="_blank" rel="noopener">Rakip sitede aç ↗</a></span>` : ''}</span>
                 <span class="sag"><b class="${renk}">${TL(f.fiyat)}</b><br><span class="alt ${renk}" style="font-size:12px">${fark > 0 ? TL(fark) + ' ucuz' : fark < 0 ? TL(-fark) + ' pahalı' : 'aynı'}</span></span>
                 <span class="c-degisim" style="font-size:13px;color:var(--orta)">${f.oncekiFiyat != null ? `${TL(f.oncekiFiyat)} → ${TL(f.fiyat)}<br>` : 'Değişmedi<br>'}<span class="r-soluk">${zaman(f.sonDegisim)}</span>${f.aktif ? '' : '<br><span class="r-turuncu">Sitede yok</span>'}</span>
                 <span class="c-eslesme">${f.durum === 'onayli'

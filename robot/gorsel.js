@@ -1,11 +1,13 @@
-// Ürün fotoğraflarını yapay zekâ ile karşılaştırma (CLIP modeli, ücretsiz, robotun içinde çalışır).
+// Ürün fotoğraflarını yapay zekâ ile karşılaştırma (DINOv2 modeli, ücretsiz, robotun içinde çalışır).
+// DINOv2 aynı ürünü (renk farklı olsa bile) tanımada CLIP'ten çok daha iyi: desen ve kesim farkını görüyor.
 // Her fotoğraf 512 sayılık bir "parmak izine" çevrilir; iki parmak izi ne kadar benzerse ürünler o kadar benzer.
 // Parmak izleri .onbellek klasöründe saklanır, aynı fotoğraf bir daha hesaplanmaz.
 const fs = require('fs');
 const path = require('path');
 
 const ONBELLEK = path.join(__dirname, '.onbellek');
-const DOSYA = path.join(ONBELLEK, 'gorseller.json');
+const MODEL = 'Xenova/dinov2-small';
+const DOSYA = path.join(ONBELLEK, 'gorseller-dino.json');
 fs.mkdirSync(ONBELLEK, { recursive: true });
 
 let bellek = {};
@@ -17,8 +19,8 @@ async function modelYukle() {
   const t = await import('@huggingface/transformers');
   t.env.cacheDir = path.join(ONBELLEK, 'modeller');
   RawImage = t.RawImage;
-  isleyici = await t.AutoProcessor.from_pretrained('Xenova/clip-vit-base-patch32');
-  model = await t.CLIPVisionModelWithProjection.from_pretrained('Xenova/clip-vit-base-patch32', { dtype: 'q8' });
+  isleyici = await t.AutoProcessor.from_pretrained(MODEL);
+  model = await t.AutoModel.from_pretrained(MODEL, { dtype: 'q8' });
 }
 
 // 512 sayıyı küçük yer kaplasın diye -127..127 aralığına sıkıştırıp saklar
@@ -39,8 +41,8 @@ async function parmakIziHesapla(url) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const resim = await RawImage.fromBlob(await r.blob());
   const girdi = await isleyici(resim);
-  const { image_embeds } = await model(girdi);
-  const v = image_embeds.data;
+  const { last_hidden_state } = await model(girdi);
+  const v = last_hidden_state.data.slice(0, last_hidden_state.dims[2]); // ilk (CLS) vektör
   let n = 0;
   for (const x of v) n += x * x;
   n = Math.sqrt(n) || 1;

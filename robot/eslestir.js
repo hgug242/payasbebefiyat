@@ -45,7 +45,25 @@ function olcu(ad) {
   return m ? m[0] : null;
 }
 
-// İki ürünün kesin farklı olduğunu gösteren bilgi: yaş aralığı, adet ya da ölçü farklı
+// Ürün türü: takım / elbise / tulum / body ... İki üründe de tür yazıyorsa ve hiç ortak tür yoksa farklı üründür
+const TURLER = {
+  takim: /\b(takim\w*|set|seti|tkm|tk|\d+li)\b/,
+  elbise: /\belbise\w*\b/,
+  tulum: /\b(tulum\w*|romper|salopet\w*)\b/,
+  body: /\b(body|badi)\b/,
+  pijama: /\bpijama\w*\b/,
+  esofman: /\besofman\w*\b/,
+  hirka: /\bhirka\b/,
+  mont: /\b(mont|kaban|yagmurluk)\b/,
+  battaniye: /\bbattaniye\w*\b/,
+  zibin: /\bzibin\w*\b/,
+};
+function turler(ad) {
+  const s = normal(ad);
+  return new Set(Object.keys(TURLER).filter((k) => TURLER[k].test(s)));
+}
+
+// İki ürünün kesin farklı olduğunu gösteren bilgi: yaş aralığı, adet, ölçü ya da ürün türü farklı
 function catisma(a, b) {
   const ya = yasAraligi(a), yb = yasAraligi(b);
   if (ya && yb && (ya[0] !== yb[0] || ya[1] !== yb[1])) return 'yas';
@@ -53,6 +71,8 @@ function catisma(a, b) {
   if (aa && ab && aa !== ab) return 'adet';
   const oa = olcu(a), ob = olcu(b);
   if (oa && ob && oa !== ob) return 'olcu';
+  const ta = turler(a), tb = turler(b);
+  if (ta.size && tb.size && ![...ta].some((t) => tb.has(t))) return 'tur';
   return null;
 }
 
@@ -84,4 +104,4 @@ const ayirtBenzerlik = (a, b) => {
   return dice(A, B);
 };
 
-module.exports = { normal, benzerlik, ayirtBenzerlik, catisma, yasAraligi, adet, olcu };
+module.exports = { turler, normal, benzerlik, ayirtBenzerlik, catisma, yasAraligi, adet, olcu };
