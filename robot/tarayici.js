@@ -45,27 +45,34 @@ async function otomatikGiris(firma) {
     await page.waitForTimeout(800);
 
     const s = firma.girisSecici || {};
-    const kSec = s.kullanici ||
-      'input[type="email"]:visible, input[name*="mail" i]:visible, input[name*="user" i]:visible, input[name*="kullanici" i]:visible, input[name*="login" i]:visible, input[id*="mail" i]:visible, input[id*="user" i]:visible, input[type="text"]:visible, input[type="tel"]:visible';
-    const sSec = s.sifre || 'input[type="password"]:visible';
-
-    const kAlan = page.locator(kSec).first();
-    const sAlan = page.locator(sSec).first();
-    if (!(await sAlan.count())) return { ok: false, mesaj: 'Giriş sayfasında şifre alanı bulunamadı.' };
+    // Şifre kutusu görünmüyorsa (giriş penceresi bir düğmeyle açılıyorsa) "Giriş / Üye Girişi" düğmesine bas
+    if (!s.sifre && !(await page.locator('input[type="password"]:visible').count())) {
+      const ac = page.locator('a:has-text("Üye Girişi"), button:has-text("Üye Girişi"), a:has-text("Giriş Yap"), button:has-text("Giriş Yap"), a:has-text("Giriş"), button:has-text("Giriş"), a:has-text("Oturum Aç"), a:has-text("Login"), a:has-text("Bayi Girişi")').first();
+      if (await ac.count()) { await ac.click().catch(() => {}); await page.waitForTimeout(1500); }
+    }
+    const sAlan = page.locator(s.sifre || 'input[type="password"]:visible').first();
+    if (!(await sAlan.count())) return { ok: false, mesaj: 'Giriş sayfasında şifre alanı bulunamadı. Giriş sayfası adresini kontrol edin.' };
+    // Kullanıcı adı ve düğme, şifre kutusuyla aynı formda aranır (sayfadaki arama kutusuna yazılmasın)
+    const form = sAlan.locator('xpath=ancestor::form[1]');
+    const kapsam = (await form.count()) ? form : page;
+    const kAlan = s.kullanici
+      ? page.locator(s.kullanici).first()
+      : kapsam.locator('input[type="email"]:visible, input[type="text"]:visible, input[type="tel"]:visible, input:not([type]):visible').first();
+    if (!(await kAlan.count())) return { ok: false, mesaj: 'Giriş sayfasında kullanıcı adı kutusu bulunamadı.' };
     await kAlan.fill(kullanici);
     await sAlan.fill(sifre);
-
-    const bSec = s.buton ||
-      'form:has(input[type="password"]) button[type="submit"], form:has(input[type="password"]) input[type="submit"], button:has-text("Giriş"), button:has-text("Giris"), button:has-text("Login"), button:has-text("Oturum")';
-    const buton = page.locator(bSec).first();
+    const buton = s.buton
+      ? page.locator(s.buton).first()
+      : kapsam.locator('button[type="submit"]:visible, input[type="submit"]:visible, button:has-text("Giriş"):visible, button:has-text("Giris"):visible, button:has-text("Login"):visible, button:has-text("Oturum"):visible').first();
     await Promise.all([
       page.waitForLoadState('domcontentloaded').catch(() => {}),
       (await buton.count()) ? buton.click() : sAlan.press('Enter')
     ]);
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(3000);
 
     if (await sifreAlaniVarMi(page)) {
-      return { ok: false, mesaj: 'Giriş başarısız görünüyor: şifre alanı hâlâ ekranda. Bilgileri veya güvenlik doğrulamasını kontrol edin; gerekirse "Tarayıcıda elle giriş" kullanın.' };
+      const uyari = await page.locator('.alert:visible, .error:visible, [class*="hata" i]:visible, [role="alert"]:visible').first().textContent().catch(() => '');
+      return { ok: false, mesaj: 'Giriş olmadı: şifre ekranı hâlâ açık.' + (uyari && uyari.trim() ? ' Sitenin mesajı: "' + uyari.trim().slice(0, 120) + '"' : ' Kullanıcı adı ve şifreyi kontrol edin.') };
     }
     firma.oturum = await context.storageState();
     return { ok: true, mesaj: 'Giriş yapıldı.' };
