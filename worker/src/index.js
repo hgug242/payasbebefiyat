@@ -4,6 +4,7 @@ import { FIRMA_LISTESI, yeniFirma } from './firmalar.js';
 import { ozetHesapla, urunDetayHesapla } from './ozet.js';
 import { robotDogrula } from './robot-kimlik.js';
 import { semaHazirla } from './sema.js';
+import GOMULU from './gomulu.js';
 
 // ---------------- Yardımcılar ----------------
 const json = (veri, durum = 200, basliklar = {}) =>
@@ -321,7 +322,10 @@ export default {
         return await panelApi(req, env, yol, yontem, govde, url);
       }
 
-      return env.ASSETS.fetch(req);
+      if (env.ASSETS) return env.ASSETS.fetch(req);
+      // Tek dosyalık kurulumda panel dosyaları kodun içine gömülüdür (gomulu.js)
+      const dosya = GOMULU[yol === '/' ? '/index.html' : yol] || GOMULU['/index.html'];
+      return new Response(dosya.icerik, { headers: { 'content-type': dosya.tip, 'cache-control': yol === '/sw.js' ? 'no-cache' : 'public, max-age=300' } });
     } catch (e) {
       console.error(e);
       return hata('Sunucu hatası: ' + e.message, 500);

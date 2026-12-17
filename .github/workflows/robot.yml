@@ -26,7 +26,7 @@ jobs:
       run:
         working-directory: robot
     env:
-      PANEL_ADRESI: PANEL_ADRESI_BURAYA
+      PANEL_ADRESI: https://payasbebefiyat.ozbulutbilal3.workers.dev
       FIRMA: ${{ github.event.inputs.firma }}
       TZ: Europe/Istanbul
     steps:

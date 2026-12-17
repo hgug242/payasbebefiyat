@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "payasbebefiyat",
-      "database_id": "BURAYA_D1_KIMLIGI",
+      "database_id": "a0beb9d9-d397-4557-b50f-b0af3840969a",
       "migrations_dir": "migrations"
     }
   ],
