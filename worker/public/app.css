@@ -247,3 +247,21 @@ details.gelismis[open]{display:flex;flex-direction:column;gap:12px}
 .ilerleme i { display: block; height: 100%; background: #BD1840; border-radius: inherit; transition: width .6s ease; }
 .ilerleme i.belirsiz { animation: ilerleme-kay 1.4s ease-in-out infinite; width: 30% !important; }
 @keyframes ilerleme-kay { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+/* Firma firma karşılaştırma */
+.firma-sekme{display:flex;gap:8px;padding:12px 22px;overflow-x:auto;border-bottom:1px solid var(--cizgi);scrollbar-width:none}
+.firma-sekme::-webkit-scrollbar{display:none}
+.firma-sekme button{flex:none;min-height:36px;padding:0 14px;border:1px solid var(--cizgi);border-radius:99px;background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--orta);white-space:nowrap;cursor:pointer}
+.firma-sekme button small{font-weight:600;color:var(--soluk);margin-left:4px}
+.firma-sekme button.secili{background:var(--marka);border-color:var(--marka);color:#fff}
+.firma-sekme button.secili small{color:rgba(255,255,255,.8)}
+.firma-ozet{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--cizgi);border-bottom:1px solid var(--cizgi)}
+.firma-ozet>div{background:#FCFAFA;padding:12px 22px;display:flex;flex-direction:column;gap:2px}
+.firma-ozet span{font-size:11px;font-weight:600;color:var(--soluk);text-transform:uppercase;letter-spacing:.06em}
+.firma-ozet b{font-size:17px}
+.c-fark small{display:block;font-size:11px;font-weight:600}
+@media (max-width:760px){
+  .firma-sekme{padding:10px 14px}
+  .firma-ozet{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .firma-ozet>div{padding:10px 14px}
+  .c-fark small{display:inline}
+}

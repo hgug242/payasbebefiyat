@@ -28,8 +28,23 @@ export function ozetHesapla({ firmalar, urunler, eslesmeler, ayar }) {
     const rakipler = (bizimEslesme.get(bu.id) || [])
       .map((e) => { const r = urun.get(e.rakip_id); return r ? { fiyat: r.fiyat, firma: firmaAd.get(e.firma_id) || '', firmaId: e.firma_id } : null; })
       .filter(Boolean);
-    return satirHesapla(bu, rakipler, ayar.yakinEsigiYuzde);
+    // Firma firma fiyatlar (karşılaştırma ekranı için): firmaId -> fiyat
+    const ff = {};
+    for (const r of rakipler) if (ff[r.firmaId] == null || r.fiyat < ff[r.firmaId]) ff[r.firmaId] = r.fiyat;
+    return { ...satirHesapla(bu, rakipler, ayar.yakinEsigiYuzde), ff };
   });
+  // Firma özeti: her rakiple kaç ortak ürün, kaçında onlar / biz ucuz
+  const firmaOzet = firmalar.filter((f) => !f.bizim).map((f) => {
+    let ortak = 0, onlarUcuz = 0, bizUcuz = 0, toplamFark = 0;
+    for (const s of satirlar) {
+      const rf = s.ff[f.id];
+      if (rf == null) continue;
+      ortak++;
+      if (rf < s.fiyat) onlarUcuz++; else if (rf > s.fiyat) bizUcuz++;
+      toplamFark += s.fiyat - rf;
+    }
+    return { id: f.id, ad: f.ad, ortak, onlarUcuz, bizUcuz, ortFark: ortak ? Math.round((toplamFark / ortak) * 100) / 100 : 0 };
+  }).filter((x) => x.ortak).sort((a, b) => b.ortak - a.ortak);
   const say = (d) => satirlar.filter((s) => s.durum === d).length;
   const rakipFirmalar = firmalar.filter((f) => !f.bizim);
   const sira = { rakip_ucuz: 0, yakin: 1, esit: 2, biz_ucuz: 3, eslesme_yok: 4 };
@@ -45,6 +60,7 @@ export function ozetHesapla({ firmalar, urunler, eslesmeler, ayar }) {
       bizUcuz: say('biz_ucuz') + say('esit'),
       oneri: 0
     },
+    firmaOzet,
     dikkat: satirlar.filter((s) => s.durum === 'rakip_ucuz' || s.durum === 'yakin').sort((a, b) => b.yuzde - a.yuzde).slice(0, 6),
     urunler: satirlar.sort((a, b) => sira[a.durum] - sira[b.durum] || (b.yuzde || 0) - (a.yuzde || 0))
   };

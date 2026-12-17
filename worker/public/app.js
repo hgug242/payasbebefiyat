@@ -54,7 +54,7 @@
     bekliyor: ['Giriş bekliyor', 'gri']
   };
 
-  const durum = { okunmamis: 0, ozet: null, filtre: 'hepsi', arama: '', gosterilen: 50, ayarlar: {} };
+  const durum = { okunmamis: 0, ozet: null, filtre: 'hepsi', arama: '', gosterilen: 50, ayarlar: {}, firma: '' };
 
   // ---------- Menü ----------
   function menuCiz(aktif) {
@@ -131,7 +131,7 @@
       ${s.oneri ? `<div class="uyari-kutu bilgi">${s.oneri} eşleşme onayınızı bekliyor. Ürün detayında “Aynı ürün” ya da “Değil” deyin.</div>` : ''}
       <section class="kart" style="overflow:hidden" id="liste">
         <div class="liste-bas">
-          <h2>Rakiplerde bulunan ürünler</h2>
+          <h2>Fiyat karşılaştırma</h2>
           <label class="gizli" for="ara">Ürün ara</label>
           <input class="ara" id="ara" type="search" placeholder="Ürün ara…" value="${esc(durum.arama)}">
           <div class="sekme" role="group" aria-label="Filtre">
@@ -139,8 +139,11 @@
               .map(([k, a]) => `<button type="button" data-filtre="${k}" class="${durum.filtre === k ? 'secili' : ''}">${a}</button>`).join('')}
           </div>
         </div>
+        <div class="firma-sekme" id="firma-sekme" role="group" aria-label="Firma seç"></div>
+        <div id="firma-ozet"></div>
         <div id="satirlar"></div>
       </section>`;
+    firmaSekmeleriCiz();
     satirlariCiz();
     sonBildirimleriCiz();
     $('#ara').addEventListener('input', (e) => { durum.arama = e.target.value; durum.gosterilen = 50; satirlariCiz(); });
@@ -188,32 +191,67 @@
     </div>`;
   }
 
+  // Firma firma karşılaştırma: üstte firma sekmeleri, seçilince yalnız o firmayla ortak ürünler
+  function firmaSekmeleriCiz() {
+    const o = durum.ozet, kutu = $('#firma-sekme');
+    if (!kutu) return;
+    const fo = o.firmaOzet || [];
+    if (durum.firma && !fo.some((f) => f.id === durum.firma)) durum.firma = '';
+    kutu.innerHTML = [`<button type="button" data-firma="" class="${!durum.firma ? 'secili' : ''}">Tüm firmalar <small>${o.sayilar.eslesen}</small></button>`,
+      ...fo.map((f) => `<button type="button" data-firma="${f.id}" class="${durum.firma === f.id ? 'secili' : ''}">${esc(f.ad)} <small>${f.ortak}</small></button>`)].join('');
+    kutu.querySelectorAll('[data-firma]').forEach((b) => b.addEventListener('click', () => {
+      durum.firma = b.dataset.firma; durum.gosterilen = 50;
+      try { localStorage.setItem('pbf-firma', durum.firma); } catch {}
+      firmaSekmeleriCiz(); satirlariCiz();
+    }));
+    const f = fo.find((x) => x.id === durum.firma);
+    $('#firma-ozet').innerHTML = f ? `<div class="firma-ozet">
+        <div><span>Ortak ürün</span><b>${f.ortak}</b></div>
+        <div class="r-kirmizi"><span>${esc(f.ad)} ucuz</span><b>${f.onlarUcuz}</b></div>
+        <div class="r-yesil"><span>Biz ucuzuz</span><b>${f.bizUcuz}</b></div>
+        <div><span>Ortalama fark</span><b class="${f.ortFark > 0 ? 'r-kirmizi' : f.ortFark < 0 ? 'r-yesil' : ''}">${f.ortFark > 0 ? 'Onlar ' + TL(f.ortFark) + ' ucuz' : f.ortFark < 0 ? 'Biz ' + TL(-f.ortFark) + ' ucuz' : 'Aynı'}</b></div>
+      </div>` : '';
+  }
+
   function satirlariCiz() {
     const o = durum.ozet;
     const q = durum.arama.toLocaleLowerCase('tr-TR').trim();
     const f = durum.filtre;
+    const secili = (o.firmaOzet || []).find((x) => x.id === durum.firma);
+    // Her satır seçili firmaya (ya da en ucuz rakibe) göre hesaplanır
+    const hesap = (u) => {
+      if (!secili) return { rFiyat: u.enUcuz ? u.enUcuz.fiyat : null, rFirma: u.enUcuz ? u.enUcuz.firma : '', fark: u.fark, yuzde: u.yuzde, durum: u.durum };
+      const rf = u.ff ? u.ff[secili.id] : null;
+      if (rf == null) return null;
+      const fark = Math.round((u.fiyat - rf) * 100) / 100;
+      const yuzde = u.fiyat ? Math.round((fark / u.fiyat) * 1000) / 10 : 0;
+      const esik = durum.ayarlar.yakinEsigiYuzde ?? 3;
+      return { rFiyat: rf, rFirma: secili.ad, fark, yuzde, durum: fark > 0 ? (yuzde > esik ? 'rakip_ucuz' : 'yakin') : fark === 0 ? 'esit' : 'biz_ucuz' };
+    };
     // Rakipte karşılığı olmayan ürünler listede gösterilmez; yalnız aramada çıkar (elle eşleştirmek için)
-    const liste = o.urunler.filter((u) =>
-      (q ? u.ad.toLocaleLowerCase('tr-TR').includes(q) : u.durum !== 'eslesme_yok') &&
-      (f === 'hepsi' || (f === 'ucuz' && (u.durum === 'rakip_ucuz' || u.durum === 'yakin')) ||
-       (f === 'biz' && (u.durum === 'biz_ucuz' || u.durum === 'esit')) || (f === 'yok' && u.durum === 'eslesme_yok')));
+    const liste = o.urunler.map((u) => ({ u, h: hesap(u) }))
+      .filter(({ u, h }) => (q ? u.ad.toLocaleLowerCase('tr-TR').includes(q) && (!secili || h) : h && h.rFiyat != null))
+      .filter(({ h }) => !h || f === 'hepsi' || (f === 'ucuz' && (h.durum === 'rakip_ucuz' || h.durum === 'yakin')) || (f === 'biz' && (h.durum === 'biz_ucuz' || h.durum === 'esit')))
+      .sort((a, b) => Math.abs(b.h?.fark || 0) - Math.abs(a.h?.fark || 0)); // en büyük fiyat farkı en üstte
     if (!liste.length) {
       $('#satirlar').innerHTML = `<div class="bos">${q ? 'Aramaya uyan ürün yok.' : o.urunler.length ? 'Rakiplerde henüz aynı ürün bulunamadı. Robot her taramada fotoğraflara bakıp yeni eşleşmeleri ekliyor; bir ürünü kendiniz eşleştirmek isterseniz yukarıdan adını arayın.' : 'Henüz ürün yok.'}</div>`;
       return;
     }
     const gorunen = liste.slice(0, durum.gosterilen);
     $('#satirlar').innerHTML = `
-      <div class="satir bas"><span>Ürün</span><span class="sag">Bizim fiyat</span><span>En ucuz rakip</span><span class="sag">Fark</span><span>Durum</span></div>
-      ${gorunen.map((u) => {
-        const [dAd, dRenk] = DURUM[u.durum];
-        const farkRenk = u.fark > 0 ? (u.durum === 'rakip_ucuz' ? 'r-kirmizi' : 'r-turuncu') : u.fark < 0 ? 'r-yesil' : 'r-soluk';
-        const farkMetin = u.fark == null ? '—' : u.fark > 0 ? '−' + TL(u.fark) : u.fark < 0 ? '+' + TL(-u.fark) : '0 ₺';
+      <div class="satir bas"><span>Ürün</span><span class="sag">Bizim fiyat</span><span>${secili ? esc(secili.ad) : 'En ucuz rakip'}</span><span class="sag">Fark</span><span>Durum</span></div>
+      ${gorunen.map(({ u, h }) => {
+        h = h || { rFiyat: null, rFirma: '', fark: null, yuzde: null, durum: 'eslesme_yok' };
+        const [dAd, dRenk] = DURUM[h.durum];
+        const farkRenk = h.fark > 0 ? (h.durum === 'rakip_ucuz' ? 'r-kirmizi' : 'r-turuncu') : h.fark < 0 ? 'r-yesil' : 'r-soluk';
+        const farkMetin = h.fark == null ? '—' : h.fark > 0 ? '−' + TL(h.fark) : h.fark < 0 ? '+' + TL(-h.fark) : '0 ₺';
+        const yuzdeMetin = h.yuzde ? ` <small class="${farkRenk}">%${Math.abs(h.yuzde)}</small>` : '';
         return `<a class="satir" href="#/urun/${u.id}">
-          <span class="ad c-ad"><b>${esc(u.ad)}</b><small>${u.firmaSayisi ? u.firmaSayisi + ' firmada var' : 'Rakiplerde bulunamadı'}${u.oneriSayisi ? ' · ' + u.oneriSayisi + ' öneri' : ''}</small></span>
+          <span class="ad c-ad"><b>${esc(u.ad)}</b><small>${u.firmaSayisi ? u.firmaSayisi + ' firmada var' : 'Rakiplerde bulunamadı'}</small></span>
           <span class="sag kalin c-biz">${TL(u.fiyat)}</span>
-          <span class="c-rakip">${u.enUcuz ? `<b class="${u.fark > 0 ? farkRenk : ''}">${TL(u.enUcuz.fiyat)}</b><br><span class="alt">${esc(u.enUcuz.firma)}</span>` : '<span class="r-soluk">—</span>'}</span>
-          <span class="c-alt">Bizde ${TL(u.fiyat)}${u.enUcuz ? ' · ' + esc(u.enUcuz.firma) + ' ' + TL(u.enUcuz.fiyat) : ''}</span>
-          <span class="sag kalin c-fark ${farkRenk}">${farkMetin}</span>
+          <span class="c-rakip">${h.rFiyat != null ? `<b class="${h.fark > 0 ? farkRenk : ''}">${TL(h.rFiyat)}</b><br><span class="alt">${esc(h.rFirma)}</span>` : '<span class="r-soluk">—</span>'}</span>
+          <span class="c-alt">Bizde ${TL(u.fiyat)}${h.rFiyat != null ? ' · ' + esc(h.rFirma) + ' ' + TL(h.rFiyat) : ''}</span>
+          <span class="sag kalin c-fark ${farkRenk}">${farkMetin}${yuzdeMetin}</span>
           <span class="c-durum"><span class="cip ${dRenk}">${dAd}</span></span>
         </a>`;
       }).join('')}
@@ -703,6 +741,7 @@
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); kurulumIstegi = e; });
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
+  try { durum.firma = localStorage.getItem('pbf-firma') || ''; } catch {}
   (async function basla() {
     durum.ayarlar = await api('/ayarlar').catch(() => ({}));
     await yonlendir();
