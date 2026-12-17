@@ -192,6 +192,44 @@ function sayfaKalibi(adres2) {
   return null;
 }
 
+// Liste adresi sitenin ana sayfasıysa TÜM ürünlerin listelendiği sayfayı bulur.
+// Önce bilinen "tüm ürünler" adreslerini dener; yoksa menüdeki kategori bağlantılarını döndürür.
+const TUM_URUN_YOLLARI = ['/urunler/all?siralama=kayitz', '/urunler/all', '/tum-urunler', '/tum-urunler.html', '/urunler', '/magaza', '/shop', '/products'];
+function anaSayfaMi(adres) {
+  try { return /^\/?(index(\.\w+)?|site\/index|anasayfa|home)?\/?$/i.test(new URL(adres).pathname); } catch { return false; }
+}
+function menuKategorileri() {
+  const bolge = document.querySelectorAll('header a[href], nav a[href], [class*="menu" i] a[href], [class*="kategori" i] a[href], [class*="category" i] a[href]');
+  const set = new Set();
+  for (const a of bolge) {
+    try {
+      const u = new URL(a.getAttribute('href'), location.href);
+      if (u.origin !== location.origin || u.hash || /giris|login|uye|sepet|cart|hesap|iletisim|hakkimizda|blog|sss|kvkk|sozlesme|odeme|favori/i.test(u.pathname)) continue;
+      if (u.pathname.length < 2 || u.pathname.split('/').filter(Boolean).length > 3) continue;
+      set.add(u.href);
+    } catch {}
+  }
+  return [...set].slice(0, 60);
+}
+async function tumSiteAdresleri(page, adres, secici) {
+  const kok = new URL(adres).origin;
+  for (const yol of TUM_URUN_YOLLARI) {
+    try {
+      const r = await page.goto(kok + yol, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      if (!r || r.status() >= 400) continue;
+      await page.waitForTimeout(600);
+      if ((await page.evaluate(sayfadanUrunler, secici)).length >= 8) return [page.url()];
+    } catch {}
+  }
+  try {
+    await page.goto(adres, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForTimeout(800);
+    const kat = await page.evaluate(menuKategorileri);
+    if (kat.length) return [adres, ...kat];
+  } catch {}
+  return [adres];
+}
+
 // --- Bir firmanın tüm liste sayfalarını tarar ---
 // Sayfa adresleri numaralıysa (…?sayfa=2) 6 sekmeyle aynı anda tarar; değilse "sonraki" bağlantısını izler.
 const ES_ZAMANLI = 6;
@@ -204,7 +242,7 @@ async function firmaTara(firma, { sadeceIlkSayfa = false } = {}) {
   if (process.env.RESIMSIZ !== '0') await context.route('**/*', (r) => (['image', 'font', 'media'].includes(r.request().resourceType()) ? r.abort() : r.continue())).catch(() => {});
   const urunler = [];
   const gorulen = new Set();
-  const enCok = firma.maxSayfa || 30;
+  let enCok = firma.maxSayfa || 30;
 
   async function sayfaOku(page, adres) {
     await page.goto(adres, { waitUntil: 'domcontentloaded', timeout: 45000 });
@@ -226,6 +264,13 @@ async function firmaTara(firma, { sadeceIlkSayfa = false } = {}) {
 
   try {
     const page = await context.newPage();
+    // Ana sayfa verildiyse sitenin tamamı taranır
+    if (!sadeceIlkSayfa && adresler.length === 1 && anaSayfaMi(adresler[0])) {
+      const bulunan = await tumSiteAdresleri(page, adresler[0], firma.secici || {});
+      adresler.splice(0, 1, ...bulunan);
+      enCok = Math.max(enCok, 200);
+      console.log('  Tüm site: ' + (bulunan.length === 1 ? bulunan[0] : bulunan.length + ' kategori sayfası'));
+    }
     for (const baslangic of adresler) {
       // 1. sayfa
       await page.goto(baslangic, { waitUntil: 'domcontentloaded', timeout: 45000 });
@@ -277,4 +322,4 @@ async function firmaTara(firma, { sadeceIlkSayfa = false } = {}) {
   }
 }
 
-module.exports = { fiyatCoz, otomatikGiris, firmaTara };
+module.exports = { sayfadanUrunler, menuKategorileri, TUM_URUN_YOLLARI, fiyatCoz, otomatikGiris, firmaTara };
