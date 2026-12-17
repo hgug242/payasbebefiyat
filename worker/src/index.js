@@ -231,6 +231,10 @@ async function taramaSonucuIsle(env, govde) {
 // Robot eşleştirmeyi bitirince: yeni eşleşmeleri yaz, ilk kez bağlanan firmalar için özet bildirimi
 async function eslesmeleriKaydet(env, govde) {
   const zaman = simdi();
+  if (govde.sifirla) {
+    await env.DB.prepare("DELETE FROM eslesmeler WHERE kaynak = 'otomatik'").run();
+    await ayarYaz(env, 'eslestirme_surumu', govde.surum);
+  }
   const stm = (govde.yeni || []).map((e) =>
     env.DB.prepare("INSERT INTO eslesmeler (id, bizim_id, rakip_id, firma_id, skor, durum, kaynak, tarih) VALUES (?, ?, ?, ?, ?, 'onayli', 'otomatik', ?)")
       .bind(yeniId(), e.bizimId, e.rakipId, e.firmaId, e.skor, zaman));
@@ -286,8 +290,8 @@ export default {
         if (yol === '/robot/firma' && yontem === 'POST') return taramaSonucuIsle(env, await govde());
         if (yol === '/robot/eslestirme' && yontem === 'GET') {
           const { results: urunler } = await env.DB.prepare('SELECT id, firma_id AS firmaId, ad, resim, fiyat FROM urunler WHERE aktif = 1').all();
-          const { results: eslesmeler } = await env.DB.prepare('SELECT bizim_id AS bizimId, rakip_id AS rakipId, firma_id AS firmaId, durum FROM eslesmeler').all();
-          return json({ urunler, eslesmeler });
+          const { results: eslesmeler } = await env.DB.prepare('SELECT bizim_id AS bizimId, rakip_id AS rakipId, firma_id AS firmaId, durum, kaynak FROM eslesmeler').all();
+          return json({ urunler, eslesmeler, surum: await ayarAl(env, 'eslestirme_surumu', 1) });
         }
         if (yol === '/robot/eslesmeler' && yontem === 'POST') return eslesmeleriKaydet(env, await govde());
         if (yol === '/robot/dosya' && yontem === 'POST') {

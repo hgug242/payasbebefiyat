@@ -89,8 +89,9 @@ async function main() {
   console.log('\n▶ Eşleştirme');
   const t = Date.now();
   const durum = await api('/robot/eslestirme');
-  const { yeni } = await eslestir({ ...durum, firmalar });
-  await api('/robot/eslesmeler', { yeni: yeni.map(({ bizimId, rakipId, firmaId, skor }) => ({ bizimId, rakipId, firmaId, skor })), ozet });
+  const { yeni, sifirla, surum } = await eslestir({ ...durum, firmalar });
+  if (sifirla) console.log('  Eşleştirme kuralları güncellendi: eski otomatik eşleşmeler yeniden kuruluyor.');
+  await api('/robot/eslesmeler', { yeni: yeni.map(({ bizimId, rakipId, firmaId, skor }) => ({ bizimId, rakipId, firmaId, skor })), ozet, sifirla, surum });
   console.log(`  ${yeni.length} yeni eşleşme (${sure(t)})`);
   for (const e of yeni.slice(0, 40)) {
     console.log(`  • [${e.firma}] ${e.bizimAd}  ⇄  ${e.rakipAd}   (isim ${e.ad.toFixed(2)}${e.foto != null ? ', foto ' + e.foto.toFixed(3) : ''})`);

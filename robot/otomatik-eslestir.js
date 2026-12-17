@@ -3,34 +3,32 @@
 const isim = require('./eslestir');
 const gorsel = require('./gorsel');
 
-// Eşikler: ilk gerçek taramadan sonra örneklere bakılarak ayarlanacak
-const ESIK = {
-  fotoKesin: 0.93,      // fotoğraf neredeyse aynı (aynı ürün fotoğrafı)
-  fotoGuclu: 0.86,      // fotoğraf çok benzer ...
-  isimFotoyla: 0.35,    // ... ve isim de biraz benziyorsa
-  isimKesin: 0.8,       // isim çok benzer ...
-  fotoIsimle: 0.75,     // ... ve fotoğraf çelişmiyorsa (fotoğraf yoksa yalnız isim)
-  onEleme: 0.2,         // fotoğrafına hiç bakılmayacak kadar alakasız isimler
-  fark: 0.03            // en iyi aday ikinciden bu kadar önde olmalı (kararsızlık olmasın)
-};
+// Eşleştirme kuralları değişince sürüm artar; robot eski otomatik eşleşmeleri silip yeniden kurar
+const SURUM = 2;
+
+// Kurallar (500 üründe en fazla 2-3 hata hedefi; emin değilse eşleştirmez):
+//  - Yaş aralığı, adet (3'lü/5'li) ya da ölçü (100x120) farklıysa asla eşleşmez
+//  - Desen/model kelimeleri ("hello cute bear", "dinozorlar dünyası") büyük ölçüde aynı olmalı
+//  - Fotoğraf da benzemeli (aynı kategorideki farklı ürünler bile ~0.90 benzer çıkar, bu yüzden tek başına yetmez)
+const ESIK = { onEleme: 0.2, fark: 0.03 };
 
 function puanla(b, r, izB, izR) {
-  if (isim.sayiCatismasi(b.ad, r.ad)) return null; // 0-3 ay ile 6-12 ay, 3'lü ile 5'li… asla
+  if (isim.catisma(b.ad, r.ad)) return null;
   const ad = isim.benzerlik(b.ad, r.ad);
+  const ayirt = isim.ayirtBenzerlik(b.ad, r.ad);
   const foto = gorsel.benzerlik(izB, izR);
   let kabul = false;
-  if (foto != null) {
-    if (foto >= ESIK.fotoKesin && ad >= 0.15) kabul = true;
-    else if (foto >= ESIK.fotoGuclu && ad >= ESIK.isimFotoyla) kabul = true;
-    else if (ad >= ESIK.isimKesin && foto >= ESIK.fotoIsimle) kabul = true;
-  } else if (ad >= ESIK.isimKesin + 0.05) {
-    kabul = true;
-  }
-  const toplam = foto != null ? foto * 0.6 + ad * 0.4 : ad * 0.9;
-  return { kabul, toplam, ad, foto };
+  if (ayirt == null) kabul = foto != null && foto >= 0.95 && ad >= 0.8;        // ikisinde de desen adı yok
+  else if (ayirt >= 0.75 && (foto == null || foto >= 0.8)) kabul = true;        // desen adı aynı, fotoğraf çelişmiyor
+  else if (ayirt >= 0.5 && foto != null && foto >= 0.93) kabul = true;          // desen adı kısmen aynı, fotoğraf neredeyse aynı
+  const toplam = (ayirt ?? 0) * 0.5 + (foto ?? 0.8) * 0.3 + ad * 0.2;
+  return { kabul, toplam, ad: ayirt ?? ad, foto };
 }
 
-async function eslestir({ urunler, eslesmeler, firmalar }) {
+async function eslestir({ urunler, eslesmeler: tumEslesmeler, firmalar, surum }) {
+  const sifirla = surum !== SURUM;
+  // Kurallar değiştiyse eski otomatik eşleşmeler yok sayılır (elle yapılanlar ve 'Yanlış' denenler kalır)
+  const eslesmeler = sifirla ? tumEslesmeler.filter((e) => e.kaynak !== 'otomatik') : tumEslesmeler;
   const biz = firmalar.find((f) => f.bizim);
   const bizimler = urunler.filter((u) => u.firmaId === biz.id);
   const rakipFirmalar = firmalar.filter((f) => !f.bizim);
@@ -46,13 +44,13 @@ async function eslestir({ urunler, eslesmeler, firmalar }) {
     if (!rakipler.length) continue;
     for (const b of bizimler) {
       if (onayli.has(b.id + '|' + f.id)) continue;
-      const uygun = rakipler.filter((r) => !red.has(b.id + '|' + r.id) && !isim.sayiCatismasi(b.ad, r.ad) && isim.benzerlik(b.ad, r.ad) >= ESIK.onEleme);
+      const uygun = rakipler.filter((r) => !red.has(b.id + '|' + r.id) && !isim.catisma(b.ad, r.ad) && isim.benzerlik(b.ad, r.ad) >= ESIK.onEleme);
       if (!uygun.length) continue;
       adaylar.push({ b, f, rakipler: uygun });
       for (const r of uygun) gerekenFoto.add(r.resim);
     }
   }
-  if (!adaylar.length) return { yeni: [], ornek: [] };
+  if (!adaylar.length) return { yeni: [], sifirla, surum: SURUM };
   const izler = await gorsel.parmakIzleri([...gerekenFoto]);
 
   // Her bizim ürün için her firmada en iyi aday
@@ -77,7 +75,7 @@ async function eslestir({ urunler, eslesmeler, firmalar }) {
     alinan.add(s.rakipId);
     yeni.push(s);
   }
-  return { yeni, izSayisi: izler.size };
+  return { yeni, sifirla, surum: SURUM, izSayisi: izler.size };
 }
 
-module.exports = { eslestir, ESIK };
+module.exports = { eslestir, SURUM };
