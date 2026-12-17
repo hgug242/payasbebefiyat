@@ -654,12 +654,14 @@
     const iki = e.target.closest('[data-iki]');
     if (iki) {
       const [bizim, rakip] = iki.dataset.iki.split('|');
-      const a = window.open(bizim, '_blank');
-      const b = window.open(rakip, '_blank');
-      try { if (a) a.opener = null; if (b) b.opener = null; } catch {}
-      if (!a || !b) {
-        iki.outerHTML = `<span class="uyari-kutu bilgi" style="display:block;margin-top:6px;font-size:12px">Chrome ikinci sekmeyi engelledi. Adres çubuğunun sağındaki simgeden bu panel için "açılır pencerelere izin ver" deyip tekrar basın. Ya da: <a href="${esc(bizim)}" target="_blank" rel="noopener">bizdeki ürün</a> · <a href="${esc(rakip)}" target="_blank" rel="noopener">rakipteki ürün</a></span>`;
+      if (document.documentElement.dataset.pbfEklenti) {
+        window.postMessage({ tip: 'pbf-iki-sekme', adresler: [bizim, rakip] }, location.origin);
+        return;
       }
+      // Eklenti yoksa: Chrome tek tıkla sadece bir sekmeye izin verir. Bizdekini açıp ikinci düğmeyi gösteriyoruz.
+      const a = window.open(bizim, '_blank');
+      try { if (a) a.opener = null; } catch {}
+      iki.outerHTML = `<a class="btn koyu kucuk" href="${esc(rakip)}" target="_blank" rel="noopener" style="margin-top:6px;display:inline-flex">${a ? 'Şimdi rakipteki ürünü aç ↗' : 'Rakipteki ürünü aç ↗'}</a>${a ? '' : ` <a class="btn kucuk" href="${esc(bizim)}" target="_blank" rel="noopener" style="margin-top:6px;display:inline-flex">Bizdeki ürünü aç ↗</a>`}`;
       return;
     }
     const h = e.target.closest('[data-tara-hepsi]');

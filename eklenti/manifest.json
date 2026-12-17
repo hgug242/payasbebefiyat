@@ -1,14 +1,45 @@
 {
   "manifest_version": 3,
   "name": "payasbebefiyat bağlayıcı",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Rakip firma sitesine kendiniz girdikten sonra açık oturumu payasbebefiyat paneline bağlar.",
   "action": {
     "default_popup": "popup.html",
     "default_title": "payasbebefiyat: bu siteyi bağla",
-    "default_icon": { "16": "ikonlar/ikon-16.png", "32": "ikonlar/ikon-32.png", "48": "ikonlar/ikon-48.png", "128": "ikonlar/ikon-128.png" }
+    "default_icon": {
+      "16": "ikonlar/ikon-16.png",
+      "32": "ikonlar/ikon-32.png",
+      "48": "ikonlar/ikon-48.png",
+      "128": "ikonlar/ikon-128.png"
+    }
   },
-  "icons": { "16": "ikonlar/ikon-16.png", "32": "ikonlar/ikon-32.png", "48": "ikonlar/ikon-48.png", "128": "ikonlar/ikon-128.png" },
-  "permissions": ["cookies", "tabs", "scripting", "storage"],
-  "host_permissions": ["<all_urls>"]
+  "icons": {
+    "16": "ikonlar/ikon-16.png",
+    "32": "ikonlar/ikon-32.png",
+    "48": "ikonlar/ikon-48.png",
+    "128": "ikonlar/ikon-128.png"
+  },
+  "permissions": [
+    "cookies",
+    "tabs",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "arka.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://payasbebefiyat.ozbulutbilal3.workers.dev/*"
+      ],
+      "js": [
+        "panel-kopru.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
 }
